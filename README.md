@@ -1,5 +1,7 @@
 # Analizador de ofertas · 3 agentes de IA que no se inventan nada
 
+**▶ Pruébalo aquí: https://kim2929-analizador-ofertas.hf.space** (gratis, sin registro)
+
 Pega una oferta de empleo (y, si quieres, un CV). Tres agentes de IA la analizan y **un revisor comprueba con código que cada dato sale de verdad del texto**: si algo no está en la oferta, no pasa al informe.
 
 ![Los agentes trabajando en directo](docs/agentes-en-directo.png)
@@ -26,6 +28,9 @@ Pega una oferta de empleo (y, si quieres, un CV). Tres agentes de IA la analizan
 - Claves por variables de entorno: `GROQ_API_KEY`, `GEMINI_API_KEY`. Nunca van en el código.
 - No guarda ninguna oferta ni CV. Límite de 8 análisis por IP y hora.
 - Registro de las 10 vueltas de mejora: [docs/VUELTAS.md](docs/VUELTAS.md).
+
+## Publicación
+Funciona en Hugging Face Spaces (servidor gratuito ZeroGPU). `app_huggingface.py` arranca la app dentro de Gradio, que es lo que exige ese servidor, sin cambiar la página ni los agentes.
 
 ## Ejecutar en tu ordenador
 ```bash
