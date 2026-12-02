@@ -1,4 +1,4 @@
-# Analizador de ofertas para LinkedIn · 4 agentes de IA que no se inventan nada
+# Analizador de ofertas para LinkedIn · 5 agentes de IA que no se inventan nada
 
 **▶ Pruébalo aquí: https://kim2929-analizador-ofertas.hf.space** (gratis, sin registro)
 
@@ -7,7 +7,12 @@ Pega una oferta de empleo (y, si quieres, un CV). Tres agentes de IA la analizan
 ![Los agentes trabajando en directo](docs/agentes-en-directo.png)
 
 ## Qué hace
+**Sube la oferta y varios currículums en PDF, Word o texto** (se leen en tu navegador).
+
 **Para empresas y seleccionadores que buscan personal en LinkedIn:**
+- **Ranking de candidatos** con nota de 0 a 10 calculada por código (imprescindible = doble que deseable), cada requisito con su cita del CV.
+- **Nota de calidad de la oferta (0-100)** con consejos: salario, modalidad, contrato, funciones, lenguaje sin discriminación.
+- **Botón para abrir la búsqueda directamente en LinkedIn.**
 - **Anuncio optimizado para LinkedIn** (título, «Sobre el puesto», «Qué harás», «Qué buscamos»…). Lo que la oferta no dice va como **[completar]**, nunca inventado.
 - **Preguntas de selección** en el formato de LinkedIn (sí/no o años de experiencia) con la respuesta ideal.
 - **Búsqueda booleana** para el buscador de LinkedIn o LinkedIn Recruiter, montada con código (sintaxis siempre válida).
@@ -30,7 +35,12 @@ Pega una oferta de empleo (y, si quieres, un CV). Tres agentes de IA la analizan
 3b. **Publicista (IA, en paralelo)** → prepara el material de LinkedIn; el revisor también lo comprueba.
 4. **Revisor (IA + código)** → busca afirmaciones sin respaldo y comprueba las citas del CV; si falla algo, el Redactor lo rehace.
 
+## Frente a otras herramientas
+El asistente de LinkedIn y los generadores de anuncios (Textio, Workable, Indeed) escriben el anuncio; los comparadores (Jobscan, Novoresume) comparan un CV con una oferta. Esta demo lo junta todo, gratis, con ranking de varios CV, citas comprobadas y avisos legales de España.
+
 ## Técnica
+- Interfaz con texturas propias generadas por código (`construir_web.py`: fibra de carbono, metal cepillado y circuito), red de agentes animada y resultados por pestañas.
+- Lectura de PDF (pdf.js) y Word (mammoth.js) en el navegador.
 - Python **sin dependencias** (solo biblioteca estándar): `server.py` (web + eventos en directo con Server-Sent Events) y `agentes.py` (los agentes, la comprobación de citas y la memoria).
 - IA gratuita: **Groq** (`gpt-oss-120b` / `gpt-oss-20b`) y **Google Gemini** (`gemini-3.5-flash-lite`) de respaldo.
 - Claves por variables de entorno: `GROQ_API_KEY`, `GEMINI_API_KEY`. Nunca van en el código.

@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analizador de ofertas para LinkedIn · agentes de IA que no se inventan nada</title>
+<meta name="description" content="Sube una oferta y varios currículums (PDF, Word o texto). Agentes de IA preparan el anuncio para LinkedIn, las preguntas, la búsqueda booleana, el InMail y el ranking de candidatos, con cada dato comprobado por código.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+:root{--negro:#07080b;--carbon:#0d0f14;--gris1:#161a22;--gris2:#232936;--gris3:#3a4252;--texto:#e6ebf5;--suave:#8f9ab0;--azul:#2f8cff;--cian:#5ad2ff;--azul2:#1b4fd6;--verde:#3ddc97;--rojo:#ff5a6a;--ambar:#ffc04d;--li:#0a66c2;
+ --carbono:url({{TEX_CARBONO}});--grano:url({{TEX_GRANO}});--metal:url({{TEX_METAL}});--circuito:url({{TEX_CIRCUITO}})}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--texto);background:var(--grano),radial-gradient(1000px 500px at 80% -10%,#0f3a8a55,transparent 70%),radial-gradient(800px 500px at 0% 100%,#0b2a5c44,transparent 70%),var(--carbono),var(--negro);min-height:100vh}
+a{color:var(--cian)} button{font-family:inherit}
+.env{max-width:1240px;margin:0 auto;padding:26px 20px 70px}
+/* cabecera */
+header{position:relative;border:1px solid #2a3344;border-radius:22px;padding:26px 28px;overflow:hidden;background:linear-gradient(120deg,#0e1524ee,#0a0d14ee),var(--metal);box-shadow:0 20px 60px #000a,inset 0 1px 0 #ffffff12}
+header::after{content:"";position:absolute;inset:0;background:var(--circuito) right top/520px auto no-repeat;opacity:.9;pointer-events:none;mask-image:linear-gradient(90deg,transparent 35%,#000)}
+.marca{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--cian);border:1px solid #2f8cff66;border-radius:99px;padding:5px 12px;background:#2f8cff14}
+h1{margin:12px 0 6px;font-size:clamp(28px,4.2vw,46px);letter-spacing:-.8px;line-height:1.05;position:relative;z-index:1}
+h1 span{background:linear-gradient(90deg,#9fd8ff,var(--azul) 60%,#7aa2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--suave);margin:0;max-width:720px;line-height:1.5;position:relative;z-index:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;position:relative;z-index:1}
+.chip{font-size:12.5px;color:#cfd8ea;background:#ffffff0a;border:1px solid #ffffff1a;border-radius:99px;padding:5px 11px}
+.chip b{color:var(--cian)}
+/* tarjetas con textura de metal */
+.tj{position:relative;border:1px solid #273042;border-radius:20px;padding:18px;background:linear-gradient(180deg,#141922f2,#0d1017f2),var(--metal);box-shadow:0 14px 40px #0008,inset 0 1px 0 #ffffff10;overflow:hidden}
+.tj::before{content:"";position:absolute;inset:0;background:radial-gradient(400px 260px at var(--mx,50%) var(--my,-20%),#2f8cff1f,transparent 60%);pointer-events:none;transition:.2s}
+.tit{font-size:12.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--suave);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.tit i{font-style:normal;width:22px;height:22px;border-radius:7px;background:var(--azul2);color:#fff;display:grid;place-items:center;font-size:12px}
+.rej{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media (max-width:920px){.rej{grid-template-columns:1fr}}
+@media (max-width:520px){.nodo{width:86px}.nodo small{display:none}.red{height:330px}}
+/* entrada: pestañas pegar/subir y zonas de arrastre */
+.modos{display:flex;gap:6px;margin-bottom:10px}
+.modo{flex:1;padding:9px;border-radius:10px;border:1px solid #2a3344;background:#0b0e14;color:var(--suave);cursor:pointer;font-size:13.5px}
+.modo.on{background:linear-gradient(180deg,#1b3d8a,#14306e);color:#fff;border-color:#2f8cff88}
+.zona{border:2px dashed #34405a;border-radius:16px;padding:20px;text-align:center;cursor:pointer;transition:.25s;background:repeating-linear-gradient(45deg,#0b0e1488 0 10px,#0e121a88 10px 20px)}
+.zona:hover,.zona.sobre{border-color:var(--azul);background:#10203f;box-shadow:0 0 0 4px #2f8cff22,0 0 30px #2f8cff33;transform:translateY(-2px)}
+.zona .ic{font-size:30px} .zona b{display:block;margin:6px 0 2px} .zona small{color:var(--suave)}
+textarea{width:100%;min-height:170px;resize:vertical;background:#06080c;color:var(--texto);border:1px solid #2a3344;border-radius:12px;padding:12px;font:14px/1.5 inherit;font-family:inherit}
+textarea:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 3px #2f8cff33}
+.archivos{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.arch{display:flex;align-items:center;gap:10px;background:#0b0f17;border:1px solid #273042;border-radius:10px;padding:8px 10px;font-size:13.5px;animation:entra .3s ease}
+.arch .tipo{font-size:11px;font-weight:700;border-radius:6px;padding:3px 6px;background:#2f8cff22;color:var(--cian)}
+.arch .tipo.pdf{background:#ff5a6a22;color:#ff9aa4} .arch .tipo.docx{background:#2f8cff22;color:#9fd0ff}
+.arch .nom{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .arch .tam{color:var(--suave);font-size:12px}
+.arch button{background:none;border:none;color:var(--suave);cursor:pointer;font-size:16px} .arch button:hover{color:var(--rojo)}
+.acc{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btn{font:600 14.5px inherit;font-family:inherit;border-radius:12px;padding:12px 16px;cursor:pointer;border:1px solid #2f3a50;background:#121722;color:var(--texto);transition:.2s}
+.btn:hover{border-color:var(--azul);transform:translateY(-1px)}
+.btn.prin{flex:1;min-width:200px;background:linear-gradient(90deg,var(--azul2),var(--azul));border:none;color:#fff;box-shadow:0 8px 24px #2f8cff44;position:relative;overflow:hidden}
+.btn.prin::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff40 50%,transparent 70%);transform:translateX(-100%);animation:brillo 3s infinite}
+.btn:disabled{opacity:.55;cursor:wait}
+.nota{font-size:12px;color:var(--suave);margin:10px 0 0;line-height:1.4}
+/* red de agentes */
+.red{position:relative;height:380px;margin-top:6px}
+.red svg{position:absolute;inset:0;width:100%;height:100%}
+.nodo{position:absolute;transform:translate(-50%,-50%);width:112px;text-align:center;transition:.3s}
+.nodo .bola{width:58px;height:58px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:radial-gradient(circle at 35% 30%,#2a3346,#0d1119);border:2px solid #333d52;box-shadow:inset 0 2px 6px #0008;transition:.3s}
+.nodo b{font-size:13.5px} .nodo small{display:block;color:var(--suave);font-size:11px;min-height:28px}
+.nodo .est{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#ffffff0d;color:var(--suave)}
+.nodo.trabajando .bola{border-color:var(--cian);box-shadow:0 0 0 6px #5ad2ff22,0 0 26px #5ad2ff88;animation:late 1s infinite}
+.nodo.trabajando .est{color:var(--cian);background:#5ad2ff1c}
+.nodo.hecho .bola{border-color:var(--azul)} .nodo.hecho .est{color:#9fc3ff;background:#2f8cff1c}
+.nodo.aprobado .bola{border-color:var(--verde);box-shadow:0 0 20px #3ddc9755} .nodo.aprobado .est{color:var(--verde);background:#3ddc971c}
+.nodo.rechazado .bola{border-color:var(--rojo);box-shadow:0 0 24px #ff5a6a77;animation:sacude .4s} .nodo.rechazado .est{color:var(--rojo);background:#ff5a6a1c}
+.centro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--suave);background:radial-gradient(circle,#13213d,#0a0f1a);border:1px solid #2f8cff55;box-shadow:0 0 40px #2f8cff33}
+.centro b{display:block;font-size:22px;color:#fff}
+.prog{height:6px;border-radius:99px;background:#1a2030;overflow:hidden;margin:6px 0 10px} .prog div{height:100%;width:0;background:linear-gradient(90deg,var(--azul2),var(--cian));transition:width .5s;box-shadow:0 0 12px var(--cian)}
+.reg{max-height:170px;overflow:auto;font-size:12.5px;border-top:1px solid #222a38;padding-top:8px}
+.lin{display:flex;gap:8px;padding:4px 0;border-bottom:1px dashed #ffffff0c;animation:entra .3s ease}
+.lin .t{color:var(--suave);min-width:40px;font-variant-numeric:tabular-nums} .lin .q{min-width:74px;font-weight:600;color:#b9c6dd}
+.lin.rechazado .x{color:var(--rojo)} .lin.aprobado .x{color:var(--verde)} .lin.aviso .x{color:var(--ambar)}
+.lin .f{display:block;color:#ffb3ba;font-size:11.5px}
+.vacio{color:var(--suave);font-size:13px;text-align:center;padding:10px}
+/* resultados: resumen + pestañas */
+#res{display:none;margin-top:18px}
+.cab-res{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+@media (max-width:700px){.cab-res{grid-template-columns:1fr}}
+.medidor{--p:0;width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--c,var(--azul)) calc(var(--p)*1%),#1c2330 0);display:grid;place-items:center;box-shadow:0 0 30px #2f8cff33;margin:auto}
+.medidor div{width:118px;height:118px;border-radius:50%;background:radial-gradient(circle,#111725,#0a0d14);display:grid;place-items:center;text-align:center}
+.medidor b{font-size:34px} .medidor small{display:block;color:var(--suave);font-size:11px;margin-top:-6px}
+.reglas{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13px} @media (max-width:700px){.reglas{grid-template-columns:1fr}}
+.regla{display:flex;gap:8px;align-items:flex-start;opacity:0;animation:entra .4s forwards}
+.regla .o{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:11px;flex:none;margin-top:1px}
+.regla.si .o{background:#3ddc9726;color:var(--verde)} .regla.no .o{background:#ff5a6a26;color:var(--rojo)}
+.regla small{display:block;color:var(--suave)}
+.frase{font-size:clamp(17px,2.1vw,21px);line-height:1.4;margin:0 0 10px}
+.alertas{border:1px solid #ff5a6a77;background:linear-gradient(90deg,#ff5a6a1a,transparent);border-radius:14px;padding:12px 14px;margin:14px 0 0}
+.alertas b{color:#ffb3ba} .alertas ul{margin:6px 0;padding-left:18px} .alertas small{color:var(--suave);font-size:11.5px}
+.pest{display:flex;gap:6px;margin:18px 0 12px;flex-wrap:wrap;position:sticky;top:8px;z-index:5;background:#07080bcc;backdrop-filter:blur(8px);padding:6px;border-radius:14px;border:1px solid #1f2633}
+.pes{padding:10px 14px;border-radius:10px;border:1px solid transparent;background:none;color:var(--suave);cursor:pointer;font-weight:600;font-size:14px;transition:.2s}
+.pes:hover{color:#fff;background:#ffffff0a} .pes.on{color:#fff;background:linear-gradient(180deg,#1b3d8a,#14306e);border-color:#2f8cff77;box-shadow:0 6px 18px #2f8cff33}
+.pes .n{display:inline-block;margin-left:6px;font-size:11px;background:#ffffff1a;border-radius:99px;padding:1px 7px}
+.panel{display:none;animation:entra .35s ease} .panel.on{display:block}
+.bloques{display:grid;grid-template-columns:1.1fr 1fr;gap:14px} @media (max-width:920px){.bloques{grid-template-columns:1fr}}
+.bloque{position:relative;background:#0a0d13;border:1px solid #243046;border-radius:16px;padding:16px;transition:.2s}
+.bloque:hover{border-color:#2f8cff77;box-shadow:0 0 0 1px #2f8cff33,0 10px 30px #0008}
+.bloque h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.bloque .ayuda{color:var(--suave);font-size:12px;margin:8px 0 0;line-height:1.4}
+.copiar{position:absolute;top:12px;right:12px;padding:6px 11px;font-size:12px;border-radius:9px;border:1px solid #2f8cff66;background:#2f8cff1a;color:#cfe3ff;cursor:pointer}
+.copiar:hover{background:#2f8cff33} .copiar.ok{background:#3ddc9733;border-color:var(--verde);color:#fff}
+.anuncio{white-space:pre-wrap;font-size:14px;line-height:1.55;max-height:440px;overflow:auto}
+.hueco{background:#ffc04d26;color:var(--ambar);border-radius:4px;padding:0 3px}
+.bool{font-family:Consolas,monospace;font-size:13px;background:#05070b;border:1px dashed #2f8cff88;border-radius:10px;padding:10px;word-break:break-word;color:#cfe3ff}
+.ir-li{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:#fff;background:var(--li);padding:7px 12px;border-radius:9px;text-decoration:none}
+ul.lst{margin:4px 0;padding-left:18px;line-height:1.5}
+.etq{display:inline-block;font-size:10.5px;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.etq.elim{background:#ffc04d22;color:var(--ambar)} .etq.abierta{background:#5ad2ff22;color:var(--cian)}
+.escu{display:block;color:var(--suave);font-size:12px}
+/* candidatos */
+.cands{display:flex;flex-direction:column;gap:10px}
+.cand{background:#0a0d13;border:1px solid #243046;border-radius:16px;padding:14px;cursor:pointer;transition:.2s}
+.cand:hover{border-color:#2f8cff88;transform:translateX(3px)}
+.cand .fila{display:flex;align-items:center;gap:14px}
+.pos{font-size:22px;font-weight:800;color:#3d4a63;width:34px;text-align:center}
+.cand:first-child .pos{color:var(--ambar)}
+.mini{--p:0;width:58px;height:58px;border-radius:50%;background:conic-gradient(var(--c,var(--azul)) calc(var(--p)*1%),#1c2330 0);display:grid;place-items:center;flex:none}
+.mini div{width:44px;height:44px;border-radius:50%;background:#0b0f17;display:grid;place-items:center;font-weight:800;font-size:15px}
+.cand .info{flex:1} .cand .info b{font-size:16px} .cand .info small{display:block;color:var(--suave)}
+.barras{display:flex;gap:3px;margin-top:6px} .barras span{height:6px;flex:1;border-radius:3px;background:#2a3344}
+.barras .cumple{background:var(--verde)} .barras .parcial{background:var(--ambar)}
+.det{display:none;margin-top:12px;border-top:1px solid #222a38;padding-top:10px} .cand.abierto .det{display:block;animation:entra .3s}
+table.req{width:100%;border-collapse:collapse;font-size:13px} table.req td{border-top:1px solid #1f2633;padding:7px 6px;vertical-align:top}
+.est{font-size:11.5px;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.est.cumple{background:#3ddc9722;color:var(--verde)} .est.parcial{background:#ffc04d22;color:var(--ambar)} .est.sin_evidencia{background:#ffffff12;color:var(--suave)}
+.cita{display:block;color:var(--suave);font-size:12px;border-left:2px solid var(--verde);padding-left:8px;margin:3px 0}
+/* informe y oferta */
+.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+.dato{background:#0a0d13;border:1px solid #243046;border-radius:10px;padding:8px 10px;font-size:13px}
+.dato span{display:block;color:var(--suave);font-size:10.5px;text-transform:uppercase;letter-spacing:1px} .dato.nulo{color:var(--ambar)}
+.reqs{display:flex;flex-wrap:wrap;gap:8px}
+.rq{border:1px solid #243046;background:#0a0d13;border-radius:10px;padding:8px 10px;font-size:13px;cursor:pointer;text-align:left;color:var(--texto);transition:.2s}
+.rq:hover{border-color:var(--cian);transform:translateY(-2px)} .rq i{font-style:normal;color:var(--verde);font-size:11px;display:block}
+.ofm{white-space:pre-wrap;font-size:13.5px;line-height:1.6;background:#05070b;border-radius:12px;padding:14px;max-height:520px;overflow:auto;border:1px solid #243046}
+mark{background:#2f8cff2e;color:var(--texto);border-bottom:2px solid var(--azul);border-radius:3px;padding:0 1px;transition:.3s}
+mark.al{background:#ff5a6a2e;border-color:var(--rojo)} mark.activa{background:#5ad2ff66;box-shadow:0 0 0 3px #5ad2ff44}
+footer{margin-top:22px;color:var(--suave);font-size:13px;line-height:1.6}
+.como{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.paso{background:#0a0d13;border:1px solid #243046;border-radius:12px;padding:12px} .paso b{color:var(--texto)}
+.vs{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px} .vs th,.vs td{padding:7px 8px;border-bottom:1px solid #1f2633;text-align:center} .vs th:first-child,.vs td:first-child{text-align:left}
+.vs .si{color:var(--verde)} .vs .no{color:#4b5568} .vs th{color:var(--suave);font-weight:600}
+@keyframes entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes late{50%{transform:scale(1.08)}}
+@keyframes sacude{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes brillo{to{transform:translateX(100%)}}
+</style>
+</head>
+<body>
+<div class="env">
+<header>
+  <span class="marca">◆ Demo de Joaquín Vaquero · Claude Code</span>
+  <h1>Analizador de ofertas <span>para LinkedIn</span></h1>
+  <p class="sub">Sube la oferta y los currículums (PDF, Word o texto). Cinco agentes de IA preparan el anuncio para LinkedIn, las preguntas, la búsqueda y el InMail, y ordenan a los candidatos. Cada dato se comprueba <b>con código</b>: si no está en el documento, no sale.</p>
+  <div class="chips"><span class="chip"><b>Gratis</b> y sin registro</span><span class="chip">PDF · Word · texto</span><span class="chip">Ranking de <b>varios CV</b></span><span class="chip">Avisos legales (España)</span><span class="chip">No guarda tus documentos</span></div>
+</header>
+
+<div class="rej">
+  <section class="tj">
+    <p class="tit"><i>1</i>La oferta</p>
+    <div class="modos"><button class="modo on" data-m="of-sub">⬆ Subir archivo</button><button class="modo" data-m="of-txt">✎ Pegar texto</button></div>
+    <div id="of-sub"><div class="zona" id="z-of"><div class="ic">📄</div><b>Arrastra aquí la oferta</b><small>o pulsa para elegirla · PDF, Word (.docx) o .txt</small></div></div>
+    <div id="of-txt" style="display:none"><textarea id="oferta" placeholder="Pega aquí el texto completo de la oferta…"></textarea></div>
+    <div class="archivos" id="l-of"></div>
+
+    <p class="tit" style="margin-top:18px"><i>2</i>Currículums <span style="text-transform:none;letter-spacing:0">(opcional · hasta 6)</span></p>
+    <div class="modos"><button class="modo on" data-m="cv-sub">⬆ Subir archivos</button><button class="modo" data-m="cv-txt">✎ Pegar texto</button></div>
+    <div id="cv-sub"><div class="zona" id="z-cv"><div class="ic">👥</div><b>Arrastra aquí uno o varios CV</b><small>Los agentes los compararán con la oferta y los ordenarán</small></div></div>
+    <div id="cv-txt" style="display:none"><textarea id="cvtexto" placeholder="Pega aquí un currículum y pulsa «Añadir»…" style="min-height:110px"></textarea><button class="btn" id="add-cv" style="margin-top:8px">Añadir este CV</button></div>
+    <div class="archivos" id="l-cv"></div>
+    <input type="file" id="f-of" accept=".pdf,.docx,.txt,.md" hidden><input type="file" id="f-cv" accept=".pdf,.docx,.txt,.md" multiple hidden>
+
+    <div class="acc"><button class="btn" id="ejemplo">Probar con un ejemplo</button><button class="btn prin" id="analizar">Analizar con los agentes</button></div>
+    <p class="nota">Los archivos se leen en tu navegador y solo se envía su texto. No se guarda ninguna oferta ni CV: solo las «lecciones» del equipo (errores genéricos, sin datos de nadie).</p>
+  </section>
+
+  <section class="tj" id="sala">
+    <p class="tit"><i>3</i>Los agentes, en directo</p>
+    <div class="prog"><div id="barra"></div></div>
+    <div class="red" id="red">
+      <svg id="lineas"></svg>
+      <div class="centro"><div><b id="c-num">—</b><span id="c-txt">esperando</span></div></div>
+      <div class="nodo" id="ag-lector" style="left:50%;top:15%"><div class="bola">📖</div><b>Lector</b><small>Saca los datos con su cita</small><span class="est">esperando</span></div>
+      <div class="nodo" id="ag-redactor" style="left:85%;top:37%"><div class="bola">✍️</div><b>Redactor</b><small>Informe para el seleccionador</small><span class="est">esperando</span></div>
+      <div class="nodo" id="ag-publicista" style="left:73%;top:80%"><div class="bola">💼</div><b>Publicista</b><small>Todo para LinkedIn</small><span class="est">esperando</span></div>
+      <div class="nodo" id="ag-evaluador" style="left:27%;top:80%"><div class="bola">⚖️</div><b>Evaluador</b><small>Compara cada CV</small><span class="est">esperando</span></div>
+      <div class="nodo" id="ag-revisor" style="left:15%;top:37%"><div class="bola">🔍</div><b>Revisor</b><small>Comprueba y rechaza lo inventado</small><span class="est">esperando</span></div>
+    </div>
+    <div class="reg" id="registro"><div class="vacio">Cuando pulses «Analizar», aquí verás qué hace cada agente, paso a paso.</div></div>
+  </section>
+</div>
+
+<div id="res">
+  <section class="tj">
+    <div class="cab-res">
+      <div style="text-align:center"><div class="medidor" id="m-cal"><div><div><b id="m-num">0</b><small>/100 calidad</small></div></div></div></div>
+      <div><p class="frase" id="r-frase"></p><div class="reglas" id="r-reglas"></div></div>
+    </div>
+    <div class="alertas" id="r-alertas" style="display:none"></div>
+  </section>
+
+  <nav class="pest" id="pest">
+    <button class="pes on" data-p="p-li">💼 Para LinkedIn</button>
+    <button class="pes" data-p="p-cand">👥 Candidatos <span class="n" id="n-cand">0</span></button>
+    <button class="pes" data-p="p-inf">📋 Informe</button>
+    <button class="pes" data-p="p-of">📄 Oferta con citas</button>
+    <span style="flex:1"></span>
+    <button class="pes" id="copiar-todo">⧉ Copiar todo</button><button class="pes" id="descargar">⬇ Descargar</button>
+  </nav>
+
+  <section class="panel on" id="p-li">
+    <div class="bloques">
+      <div class="bloque"><h3>📝 Anuncio optimizado</h3><button class="copiar" data-c="anuncio">Copiar</button>
+        <div id="li-titulo" style="font-weight:700;font-size:17px;margin:4px 0 8px"></div><div class="anuncio" id="li-anuncio"></div>
+        <p class="ayuda">Pégalo al publicar el empleo en LinkedIn. Lo marcado en amarillo <span class="hueco">[completar]</span> es información que la oferta no daba: rellénala tú (la IA no la inventa).</p></div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="bloque"><h3>✅ Preguntas de selección</h3><button class="copiar" data-c="preguntas">Copiar</button><ul class="lst" id="li-preguntas"></ul>
+          <p class="ayuda">Añádelas en «Preguntas de selección» al publicar: LinkedIn filtra a quien no cumpla la respuesta ideal.</p></div>
+        <div class="bloque"><h3>🔎 Búsqueda booleana</h3><button class="copiar" data-c="bool">Copiar</button><div class="bool" id="li-bool"></div>
+          <a class="ir-li" id="li-ir" target="_blank" rel="noopener">in · Abrir esta búsqueda en LinkedIn ↗</a></div>
+        <div class="bloque"><h3>✉️ InMail para contactar</h3><button class="copiar" data-c="inmail">Copiar</button><div id="li-asunto" style="font-weight:600;margin-bottom:6px"></div><div class="anuncio" id="li-inmail" style="max-height:220px"></div>
+          <p class="ayuda">Cambia [Nombre] por el nombre del candidato antes de enviarlo.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-cand">
+    <div class="tj"><p class="tit">Ranking de candidatos · pulsa uno para ver el detalle</p>
+      <div class="cands" id="cands"></div>
+      <p class="nota">La nota la calcula un programa, no la IA: cada imprescindible vale el doble que un deseable; «cumple» suma entero y «en parte», medio. Solo cuenta lo que el CV demuestra con una frase concreta.</p></div>
+  </section>
+
+  <section class="panel" id="p-inf">
+    <div class="tj">
+      <div class="datos" id="r-datos"></div>
+      <ul class="lst" id="r-resumen"></ul>
+      <p class="tit" style="margin-top:16px">Requisitos · pulsa uno para ver su cita</p><div class="reqs" id="r-req"></div>
+      <p class="tit" style="margin-top:16px">Preguntas para una primera llamada</p><ul class="lst" id="r-preg"></ul>
+      <p class="tit" style="margin-top:16px">Cómo mejorar la oferta</p><ul class="lst" id="r-mejoras"></ul>
+    </div>
+  </section>
+
+  <section class="panel" id="p-of"><div class="tj"><p class="tit">La oferta original · en azul, cada cita comprobada · en rojo, las alertas</p><div class="ofm" id="r-oferta"></div></div></section>
+</div>
+
+<footer>
+  <div class="tj">
+    <p class="tit">Cómo funciona</p>
+    <div class="como">
+      <div class="paso"><b>📖 Lector.</b> Saca puesto, condiciones, requisitos y funciones. Cada dato lleva una <b>cita copiada</b> de la oferta.</div>
+      <div class="paso"><b>🔍 Revisor (código).</b> Un programa —no una IA— busca cada cita en el texto. Si no está, el dato se tira o se rehace. También detecta frases discriminatorias.</div>
+      <div class="paso"><b>✍️ Redactor y 💼 Publicista.</b> Trabajan a la vez solo con datos verificados: el informe y todo lo de LinkedIn. Lo que falta va como <b>[completar]</b>.</div>
+      <div class="paso"><b>⚖️ Evaluador.</b> Compara cada CV requisito a requisito, con citas del CV comprobadas. La nota y el ranking los calcula un programa.</div>
+    </div>
+    <p class="tit" style="margin-top:18px">Frente a otras herramientas</p>
+    <table class="vs"><tr><th></th><th>Este analizador</th><th>Asistente de LinkedIn</th><th>Generadores de anuncios</th><th>Comparadores de CV</th></tr>
+      <tr><td>Anuncio + preguntas + búsqueda + InMail</td><td class="si">✔ todo</td><td class="si">en parte</td><td class="si">solo anuncio</td><td class="no">✘</td></tr>
+      <tr><td>Ranking de varios CV</td><td class="si">✔</td><td class="no">✘</td><td class="no">✘</td><td class="si">uno a uno</td></tr>
+      <tr><td>Cada dato con su cita comprobada</td><td class="si">✔</td><td class="no">✘</td><td class="no">✘</td><td class="no">✘</td></tr>
+      <tr><td>Avisos de discriminación (ley española)</td><td class="si">✔</td><td class="no">✘</td><td class="no">pocos</td><td class="no">✘</td></tr>
+      <tr><td>Gratis y sin cuenta</td><td class="si">✔</td><td class="no">✘</td><td class="no">a veces</td><td class="no">a veces</td></tr></table>
+    <p class="nota">Comparación orientativa hecha a partir de la información pública de cada tipo de herramienta.</p>
+    <details style="margin-top:10px"><summary>Memoria del equipo: <span id="n-lecciones">…</span> lecciones aprendidas</summary><ul class="lst" id="lecciones"></ul></details>
+    <p style="margin:12px 0 0">Hecho por <b>Joaquín Vaquero</b> trabajando con Claude Code (Anthropic). IA gratuita: Groq (gpt-oss) y Google Gemini. <a href="https://github.com/joaquinvaquero21-art/analizador-ofertas-ia" target="_blank" rel="noopener">Código en GitHub</a> · <a href="https://www.linkedin.com/in/joaquin-vaquero-quintana" target="_blank" rel="noopener">LinkedIn</a></p>
+  </div>
+</footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NOM = {lector:'Lector', redactor:'Redactor', publicista:'Publicista', evaluador:'Evaluador', revisor:'Revisor', equipo:'Equipo'};
+const EST = {trabajando:'trabajando…', hecho:'hecho', aprobado:'aprobado ✓', rechazado:'rechazado ✕', aviso:'aviso'};
+let OFERTA = {nombre:'', texto:''}, CVS = [], ULT = null, ULT_T = 0, PASOS = 0;
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* brillo que sigue al ratón en las tarjetas */
+document.addEventListener('pointermove', e => { const t = e.target.closest('.tj'); if(!t) return; const r = t.getBoundingClientRect(); t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px'); });
+
+/* pestañas de entrada */
+$$('.modo').forEach(b => b.onclick = () => { const g = b.dataset.m.split('-')[0]; $$(`.modo[data-m^="${g}-"]`).forEach(x => { x.classList.toggle('on', x === b); $('#' + x.dataset.m).style.display = x === b ? '' : 'none'; }); });
+
+/* lectura de archivos en el navegador */
+async function leer(f){
+  const ext = f.name.split('.').pop().toLowerCase(), buf = await f.arrayBuffer();
+  if(ext === 'pdf'){
+    const pdf = await pdfjsLib.getDocument({data: buf}).promise; let t = '';
+    for(let i = 1; i <= Math.min(pdf.numPages, 15); i++){ const p = await pdf.getPage(i), c = await p.getTextContent(); let y = null;
+      for(const it of c.items){ if(y !== null && Math.abs(it.transform[5] - y) > 4) t += '\n'; t += it.str + (it.hasEOL ? '\n' : ' '); y = it.transform[5]; } t += '\n'; }
+    return t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  if(ext === 'docx') return (await mammoth.extractRawText({arrayBuffer: buf})).value.trim();
+  if(ext === 'txt' || ext === 'md') return new TextDecoder().decode(buf).trim();
+  throw new Error('Formato no admitido (usa PDF, .docx o .txt)');
+}
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function filaArch(a, quitar){ return `<div class="arch"><span class="tipo ${a.ext}">${a.ext.toUpperCase()}</span><span class="nom">${esc(a.nombre)}</span><span class="tam">${a.info}</span><button title="Quitar" onclick="${quitar}">✕</button></div>`; }
+function pintaArch(){
+  $('#l-of').innerHTML = OFERTA.nombre ? filaArch({ext: OFERTA.ext, nombre: OFERTA.nombre, info: OFERTA.texto.split(/\s+/).length + ' palabras'}, 'quitaOf()') : '';
+  $('#l-cv').innerHTML = CVS.map((c, i) => filaArch({ext: c.ext, nombre: c.nombre, info: c.texto.split(/\s+/).length + ' palabras'}, `quitaCv(${i})`)).join('');
+}
+window.quitaOf = () => { OFERTA = {nombre:'', texto:''}; pintaArch(); };
+window.quitaCv = i => { CVS.splice(i, 1); pintaArch(); };
+async function subeOferta(f){ try{ const t = await leer(f); OFERTA = {nombre: f.name, ext: f.name.split('.').pop().toLowerCase(), texto: t}; $('#oferta').value = t; pintaArch(); } catch(e){ alert(f.name + ': ' + e.message); } }
+async function subeCvs(fs){ for(const f of fs){ if(CVS.length >= 6){ alert('Máximo 6 currículums por análisis.'); break; } try{ CVS.push({nombre: f.name, ext: f.name.split('.').pop().toLowerCase(), texto: await leer(f)}); } catch(e){ alert(f.name + ': ' + e.message); } } pintaArch(); }
+function zona(z, inp, fn){
+  z.onclick = () => inp.click(); inp.onchange = () => { fn([...inp.files]); inp.value = ''; };
+  ['dragenter','dragover'].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.add('sobre'); }));
+  ['dragleave','drop'].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.remove('sobre'); }));
+  z.addEventListener('drop', e => fn([...e.dataTransfer.files]));
+}
+zona($('#z-of'), $('#f-of'), fs => fs[0] && subeOferta(fs[0]));
+zona($('#z-cv'), $('#f-cv'), subeCvs);
+$('#add-cv').onclick = () => { const t = $('#cvtexto').value.trim(); if(t.length < 40) return alert('Pega un currículum más completo.'); if(CVS.length >= 6) return alert('Máximo 6.'); CVS.push({nombre: 'CV pegado ' + (CVS.length + 1), ext: 'txt', texto: t}); $('#cvtexto').value = ''; pintaArch(); };
+$('#oferta').oninput = () => { OFERTA = {nombre:'', texto: $('#oferta').value}; $('#l-of').innerHTML = ''; };
+$('#ejemplo').onclick = async () => {
+  const t = await (await fetch('/api/ejemplo')).text(); OFERTA = {nombre: 'oferta-ejemplo.txt', ext: 'txt', texto: t}; $('#oferta').value = t;
+  CVS = [{nombre: 'cv-laura.txt', ext: 'txt', texto: 'Laura Gómez. Graduada en ADE (2024). Prácticas de 6 meses en una agencia de marketing: automaticé informes semanales con Make y ChatGPT. Curso de Python básico (2025). Inglés B2 (First Certificate). He explicado herramientas digitales a compañeros sin perfil técnico.'},
+         {nombre: 'cv-pedro.txt', ext: 'txt', texto: 'Pedro Ruiz. Camarero durante 5 años en Madrid. Atención al cliente en horas punta y trabajo bajo mucha presión. Inglés básico.'}];
+  pintaArch();
+};
+
+/* red de agentes: líneas y pulsos */
+const POS = {lector:[50,15], redactor:[85,37], publicista:[73,80], evaluador:[27,80], revisor:[15,37]};
+function lineas(){ const s = $('#lineas'), r = $('#red').getBoundingClientRect(); s.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
+  s.innerHTML = '<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#2f8cff" stop-opacity=".1"/><stop offset=".5" stop-color="#5ad2ff" stop-opacity=".5"/><stop offset="1" stop-color="#2f8cff" stop-opacity=".1"/></linearGradient></defs>' +
+  Object.entries(POS).map(([k,[x,y]]) => `<line id="l-${k}" x1="${r.width/2}" y1="${r.height/2}" x2="${x*r.width/100}" y2="${y*r.height/100}" stroke="url(#g)" stroke-width="2" stroke-dasharray="4 6"/>`).join(''); }
+lineas(); addEventListener('resize', lineas);
+function pulso(ag, col){ const r = $('#red').getBoundingClientRect(), p = POS[ag]; if(!p) return; const s = $('#lineas'), c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  c.setAttribute('r', 5); c.setAttribute('fill', col || '#5ad2ff'); c.style.filter = 'drop-shadow(0 0 6px ' + (col || '#5ad2ff') + ')'; s.appendChild(c);
+  const x1 = p[0]*r.width/100, y1 = p[1]*r.height/100, x2 = r.width/2, y2 = r.height/2, t0 = performance.now();
+  (function an(t){ const u = Math.min(1, (t - t0) / 700); c.setAttribute('cx', x1 + (x2 - x1) * u); c.setAttribute('cy', y1 + (y2 - y1) * u); if(u < 1) requestAnimationFrame(an); else c.remove(); })(t0); }
+function ponEstado(ag, est){ const el = $('#ag-' + ag); if(!el) return; el.className = 'nodo ' + est; el.querySelector('.est').textContent = EST[est] || est; }
+function linea(p){
+  const r = $('#registro'); if(r.querySelector('.vacio')) r.innerHTML = ''; ULT_T = p.t || ULT_T;
+  const m = {rechazado:'✕', aprobado:'✓', aviso:'!', hecho:'•', trabajando:'…', inicio:'▶', fin:'■'}[p.estado] || '•';
+  const f = p.fallos && p.fallos.length ? `<span class="f">${p.fallos.map(x => '“' + esc(x) + '”').join('<br>')}</span>` : '';
+  r.insertAdjacentHTML('beforeend', `<div class="lin ${p.estado}"><span class="t">${(p.t||0).toFixed(1)} s</span><span class="q">${NOM[p.agente]||p.agente}</span><span><span class="x">${m}</span> ${esc(p.texto)}${f}</span></div>`); r.scrollTop = r.scrollHeight;
+  PASOS++; const tot = 16 + CVS.length * 2; $('#barra').style.width = Math.min(97, PASOS / tot * 100) + '%';
+  $('#c-num').textContent = PASOS; $('#c-txt').textContent = 'pasos';
+  if(p.agente !== 'equipo'){ ponEstado(p.agente, p.estado); if(p.estado !== 'trabajando') pulso(p.agente, {rechazado:'#ff5a6a', aprobado:'#3ddc97'}[p.estado]); }
+}
+
+$('#analizar').onclick = async () => {
+  const oferta = (OFERTA.texto || $('#oferta').value).trim();
+  if(oferta.length < 80) return alert('Sube la oferta o pega su texto completo (o prueba con el ejemplo).');
+  $('#analizar').disabled = true; $('#analizar').textContent = 'Los agentes están trabajando…'; PASOS = 0; $('#barra').style.width = '3%';
+  $('#registro').innerHTML = ''; Object.keys(POS).forEach(a => ponEstado(a, 'esperando')); $('#res').style.display = 'none';
+  $('#sala').scrollIntoView({behavior:'smooth', block:'center'});
+  try{
+    const resp = await fetch('/api/analizar', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({oferta, cvs: CVS.map(c => c.texto)})});
+    const rd = resp.body.getReader(), dec = new TextDecoder(); let buf = '';
+    while(true){ const {value, done} = await rd.read(); if(done) break; buf += dec.decode(value, {stream:true}); let i;
+      while((i = buf.indexOf('\n\n')) >= 0){ const b = buf.slice(0, i); buf = buf.slice(i + 2);
+        const tipo = (b.match(/^event: (.*)$/m)||[])[1], d = JSON.parse((b.match(/^data: (.*)$/m)||[])[1] || '{}');
+        if(tipo === 'paso') linea(d); if(tipo === 'error') linea({t:ULT_T, agente:'equipo', estado:'rechazado', texto:d.texto});
+        if(tipo === 'fin'){ $('#barra').style.width = '100%'; $('#c-num').textContent = '✓'; $('#c-txt').textContent = 'listo'; pinta(d, oferta); cargaLecciones(); } } }
+  }catch(e){ linea({t:ULT_T, agente:'equipo', estado:'rechazado', texto:'No se pudo conectar: ' + e.message}); }
+  $('#analizar').disabled = false; $('#analizar').textContent = 'Analizar con los agentes';
+};
+
+/* resultados */
+const cuenta = (el, fin, ms = 1100, dec = 0) => { const t0 = performance.now(); (function f(t){ const u = Math.min(1, (t - t0) / ms), v = fin * (1 - Math.pow(1 - u, 3)); el(v.toFixed(dec)); if(u < 1) requestAnimationFrame(f); })(t0); };
+const color = p => p >= 70 ? 'var(--verde)' : p >= 45 ? 'var(--ambar)' : 'var(--rojo)';
+$$('.pes[data-p]').forEach(b => b.onclick = () => { $$('.pes[data-p]').forEach(x => x.classList.toggle('on', x === b)); $$('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.p)); });
+function marcar(of, citas){ const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(), n = norm(of), tr = [];
+  citas.forEach((c, k) => { const q = norm(c.t || '').trim(); const p = q ? n.indexOf(q) : -1; if(p >= 0) tr.push([p, p + q.length, k, c.al]); });
+  tr.sort((a,b) => a[0]-b[0]); let h = '', pos = 0; for(const [a,b,k,al] of tr){ if(a < pos) continue; h += esc(of.slice(pos,a)) + `<mark id="m${k}" class="${al?'al':''}">${esc(of.slice(a,b))}</mark>`; pos = b; } return h + esc(of.slice(pos)); }
+const huecos = t => esc(t || '').replace(/\[completar[^\]]*\]/gi, m => `<span class="hueco">${m}</span>`);
+function textoLi(c){ const li = (ULT && ULT.linkedin) || {}, of = li.oferta_linkedin || {}, im = li.inmail || {};
+  if(c === 'anuncio') return (of.titulo ? of.titulo + '\n\n' : '') + (of.texto || '');
+  if(c === 'preguntas') return (li.preguntas_linkedin || []).map(q => `${q.pregunta} (respuesta ideal: ${q.respuesta_ideal})`).join('\n');
+  if(c === 'bool') return li.busqueda_texto || ''; if(c === 'inmail') return (im.asunto ? 'Asunto: ' + im.asunto + '\n\n' : '') + (im.mensaje || ''); return ''; }
+$$('.copiar').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(textoLi(b.dataset.c)); b.classList.add('ok'); const t = b.textContent; b.textContent = '¡Copiado!'; setTimeout(() => { b.textContent = t; b.classList.remove('ok'); }, 1400); });
+
+function pinta(res, oferta){
+  if(res.no_es_oferta){ linea({t:ULT_T, agente:'revisor', estado:'rechazado', texto:'Ese texto no parece una oferta de empleo. Prueba con otro documento o con el ejemplo.'}); return; }
+  ULT = res; const d = res.datos || {}, inf = res.informe || {}, li = res.linkedin, cal = res.calidad || {puntos:0, reglas:[]}, cands = res.candidatos || [];
+  $('#res').style.display = 'block';
+  const m = $('#m-cal'); m.style.setProperty('--c', color(cal.puntos)); cuenta(v => { m.style.setProperty('--p', v); $('#m-num').textContent = v; }, cal.puntos);
+  $('#r-frase').textContent = inf.en_una_frase || '';
+  $('#r-reglas').innerHTML = cal.reglas.map((r, i) => `<div class="regla ${r.ok?'si':'no'}" style="animation-delay:${i*90}ms"><span class="o">${r.ok?'✓':'✕'}</span><div>${esc(r.regla)} <span style="color:var(--suave)">(${r.puntos})</span>${r.ok?'':`<small>${esc(r.consejo)}</small>`}</div></div>`).join('');
+  const al = d.alertas || [], NA = {discriminacion:'Posible discriminación', dato_prohibido:'Dato que no se debería pedir', vaga:'Oferta poco concreta', incoherente:'Incoherencia'};
+  if(al.length){ const legal = al.some(a => a.tipo === 'discriminacion' || a.tipo === 'dato_prohibido');
+    $('#r-alertas').innerHTML = `<b>⚠ Alertas para el seleccionador</b><ul>${al.map(a => `<li><b>${esc(NA[a.tipo]||a.tipo)}:</b> «${esc(a.cita)}»</li>`).join('')}</ul>` + (legal ? '<small>En España, fijar en un anuncio condiciones discriminatorias para el acceso al empleo es infracción muy grave (LISOS, RDL 5/2000, art. 16.1.c; Ley 3/2023 de Empleo, art. 5.a). Aviso orientativo, no es asesoramiento legal.</small>' : '');
+    $('#r-alertas').style.display = 'block'; } else $('#r-alertas').style.display = 'none';
+  // LinkedIn
+  if(li){ const of = li.oferta_linkedin || {}, im = li.inmail || {};
+    $('#li-titulo').textContent = of.titulo || ''; $('#li-anuncio').innerHTML = huecos(of.texto);
+    $('#li-preguntas').innerHTML = (li.preguntas_linkedin || []).map(q => `<li style="margin:5px 0">${esc(q.pregunta)}<br><small style="color:var(--suave)">${q.tipo === 'anios' ? 'Años de experiencia' : 'Sí / No'} · respuesta ideal: <b style="color:var(--verde)">${esc(q.respuesta_ideal)}</b></small></li>`).join('');
+    $('#li-bool').textContent = li.busqueda_texto || ''; $('#li-ir').href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(li.busqueda_texto || '');
+    $('#li-asunto').textContent = im.asunto ? 'Asunto: ' + im.asunto : ''; $('#li-inmail').innerHTML = huecos(im.mensaje); }
+  // candidatos
+  $('#n-cand').textContent = cands.length;
+  $('#cands').innerHTML = cands.length ? cands.map((c, i) => { const p = c.nota * 10, rq = c.requisitos || [];
+    return `<div class="cand" onclick="this.classList.toggle('abierto')"><div class="fila"><span class="pos">${i+1}</span>
+      <div class="mini" style="--p:${p};--c:${color(p)}"><div>${c.nota}</div></div>
+      <div class="info"><b>${esc(c.nombre || ('Candidato del CV ' + c.cv_n))}</b><small>${esc(c.titular || '')}</small><div class="barras">${rq.map(r => `<span class="${r.estado}" title="${esc(r.requisito)}"></span>`).join('')}</div></div>
+      <span style="color:var(--suave)">▾</span></div>
+      <div class="det"><table class="req">${rq.map(r => `<tr><td>${r.tipo === 'imprescindible' ? '<b>' + esc(r.requisito) + '</b>' : esc(r.requisito)}${r.evidencia ? `<span class="cita">“${esc(r.evidencia)}”</span>` : ''}</td><td style="text-align:right"><span class="est ${r.estado}">${{cumple:'cumple', parcial:'en parte', sin_evidencia:'sin evidencia'}[r.estado]||esc(r.estado)}</span></td></tr>`).join('')}</table>
+      ${(c.puntos_fuertes||[]).length ? `<p style="margin:10px 0 4px"><b style="color:var(--verde)">Puntos fuertes:</b> ${c.puntos_fuertes.map(esc).join(' · ')}</p>` : ''}
+      ${(c.preguntar||[]).length ? `<p style="margin:4px 0"><b style="color:var(--cian)">Preguntar en la entrevista:</b> ${c.preguntar.map(esc).join(' · ')}</p>` : ''}</div></div>`; }).join('')
+    : '<p class="vacio">No has subido currículums. Súbelos en el paso 2 para ver el ranking.</p>';
+  // informe
+  const campos = [['Puesto', d.puesto], ['Empresa', d.empresa], ['Ubicación', d.ubicacion], ['Modalidad', d.modalidad], ['Contrato', d.contrato], ['Jornada', d.jornada], ['Salario', d.salario], ['Experiencia', d.experiencia], ['Incorporación', d.incorporacion]];
+  $('#r-datos').innerHTML = campos.map(([k,v]) => `<div class="dato ${v?'':'nulo'}"><span>${k}</span>${v ? esc(v) : 'No lo dice'}</div>`).join('');
+  $('#r-resumen').innerHTML = (inf.resumen || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const reqs = []; [['imprescindibles','Imprescindible'],['deseables','Se valora'],['funciones','Función']].forEach(([s,et]) => (d[s]||[]).forEach(x => reqs.push({...x, et})));
+  $('#r-oferta').innerHTML = marcar(oferta, reqs.map(r => ({t: r.cita})).concat(al.map(a => ({t: a.cita, al: true}))));
+  $('#r-req').innerHTML = reqs.map((r,k) => `<button class="rq" data-k="${k}"><b style="color:var(--suave);font-size:10.5px">${r.et.toUpperCase()}</b><br>${esc(r.texto)}<i>✓ cita comprobada</i></button>`).join('');
+  $$('.rq').forEach(b => b.onclick = () => { $('.pes[data-p="p-of"]').click(); $$('mark').forEach(x => x.classList.remove('activa')); const mk = $('#m' + b.dataset.k); if(mk){ mk.classList.add('activa'); setTimeout(() => mk.scrollIntoView({behavior:'smooth', block:'center'}), 80); } });
+  $('#r-preg').innerHTML = (inf.preguntas_cribado || []).map(p => `<li><span class="etq ${p.tipo==='eliminatoria'?'elim':'abierta'}">${p.tipo==='eliminatoria'?'eliminatoria':'abierta'}</span>${esc(p.pregunta)}${p.escuchar?`<span class="escu">👂 Qué escuchar: ${esc(p.escuchar)}</span>`:''}</li>`).join('');
+  $('#r-mejoras').innerHTML = (inf.mejoras_oferta || []).map(x => `<li>${esc(x)}</li>`).join('');
+  $('.pes[data-p="' + (cands.length ? 'p-cand' : 'p-li') + '"]').click();
+  setTimeout(() => $('#res').scrollIntoView({behavior:'smooth'}), 250);
+}
+function todoTexto(){ if(!ULT) return ''; const d = ULT.datos || {}, inf = ULT.informe || {}, L = ['ANÁLISIS DE LA OFERTA', ''];
+  if(inf.en_una_frase) L.push(inf.en_una_frase, ''); L.push('Calidad de la oferta: ' + (ULT.calidad||{}).puntos + '/100', '');
+  if(ULT.linkedin) L.push('=== PARA LINKEDIN ===', '', textoLi('anuncio'), '', 'PREGUNTAS DE SELECCIÓN', textoLi('preguntas'), '', 'BÚSQUEDA', textoLi('bool'), '', 'INMAIL', textoLi('inmail'), '');
+  (ULT.candidatos||[]).forEach((c,i) => L.push(`${i+1}. ${c.nombre || 'Candidato ' + c.cv_n} — ${c.nota}/10`));
+  return L.join('\n'); }
+$('#copiar-todo').onclick = async () => { await navigator.clipboard.writeText(todoTexto()); $('#copiar-todo').textContent = '✓ Copiado'; setTimeout(() => $('#copiar-todo').textContent = '⧉ Copiar todo', 1400); };
+$('#descargar').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([todoTexto()], {type:'text/plain;charset=utf-8'})); a.download = 'analisis-oferta.txt'; a.click(); };
+async function cargaLecciones(){ try{ const L = await (await fetch('/api/lecciones')).json(); $('#n-lecciones').textContent = L.length; $('#lecciones').innerHTML = L.slice().reverse().map(l => `<li><b>${esc(NOM[l.agente]||l.agente)}:</b> ${esc(l.texto)}</li>`).join('') || '<li>Todavía ninguna.</li>'; }catch(e){} }
+cargaLecciones();
+</script>
+</body>
+</html>

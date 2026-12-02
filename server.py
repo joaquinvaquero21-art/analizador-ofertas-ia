@@ -8,7 +8,7 @@
 Límite: 8 análisis por IP y hora (las IAs gratuitas tienen cupo). No se guarda ninguna oferta ni CV."""
 import json, os, time, threading, queue
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-import agentes
+import agentes, equipo_v3
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTO = int(os.environ.get('PORT', 7860))
@@ -51,7 +51,7 @@ class H(BaseHTTPRequestHandler):
             return manda('error', {'texto': 'Has hecho muchos análisis seguidos. Espera un rato (las IAs gratuitas tienen un cupo por hora).'})
         cola = queue.Queue()
         def trabajo():
-            try: cola.put(('fin', agentes.analizar(d.get('oferta', ''), d.get('cv', ''), lambda e: cola.put(('paso', e)))))
+            try: cola.put(('fin', equipo_v3.analizar_todo(d.get('oferta', ''), d.get('cvs') or ([d['cv']] if d.get('cv') else []), lambda e: cola.put(('paso', e)))))
             except Exception as e: cola.put(('error', {'texto': str(e)}))
         threading.Thread(target=trabajo, daemon=True).start()
         while True:

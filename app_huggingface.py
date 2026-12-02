@@ -7,7 +7,7 @@ import gradio as gr
 from fastapi import Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, JSONResponse, StreamingResponse
 from fastapi.routing import APIRoute
-import agentes, server
+import agentes, server, equipo_v3
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -34,7 +34,7 @@ async def analizar(req: Request):
             yield ev('error', {'texto': 'Has hecho muchos análisis seguidos. Espera un rato (las IAs gratuitas tienen un cupo por hora).'}); return
         cola = queue.Queue()
         def trabajo():
-            try: cola.put(('fin', agentes.analizar(d.get('oferta', ''), d.get('cv', ''), lambda e: cola.put(('paso', e)))))
+            try: cola.put(('fin', equipo_v3.analizar_todo(d.get('oferta', ''), d.get('cvs') or ([d['cv']] if d.get('cv') else []), lambda e: cola.put(('paso', e)))))
             except Exception as e: cola.put(('error', {'texto': str(e)}))
         threading.Thread(target=trabajo, daemon=True).start()
         while True:
