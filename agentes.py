@@ -188,7 +188,7 @@ No afirmes nada (años, cifras, herramientas, empresas) que no esté en los dato
 
 SIS_REVISOR = """Eres el REVISOR. Tu único trabajo es encontrar afirmaciones SIN RESPALDO: cosas que el texto del Redactor afirma
 y que NO están en la oferta original, en los datos verificados ni en el CV (cifras, años, herramientas, beneficios, nombres…).
-NO son fallos: las preguntas de cribado y las mejoras (son propuestas), la nota del encaje, el consejo y la lista de "huecos" (son valoraciones).
+NO son fallos: cambiar un nombre de puesto discriminatorio por uno neutro («recepcionista» en vez de «chica de recepción»), los huecos [completar…], las preguntas de cribado y las mejoras (son propuestas), la nota del encaje, el consejo y la lista de "huecos" (son valoraciones).
 Clasifica cada problema en un "tipo": "cifra", "herramienta", "experiencia_cv", "dato_oferta" u "otro".
 Devuelve SOLO un JSON: {"ok": bool, "problemas": [{"tipo": str, "donde": str, "afirmacion": str, "por_que": str}]}"""
 # lecciones GENÉRICAS por tipo de fallo (nunca se guarda texto de la oferta ni del CV)
@@ -198,6 +198,43 @@ LECCION_TIPO = {
     'experiencia_cv': 'No atribuyas al candidato experiencia o habilidades que su CV no dice: eso va en «huecos».',
     'dato_oferta': 'No añadas a la oferta condiciones, beneficios o requisitos que no están en los datos verificados.',
     'otro': 'Antes de afirmar algo, comprueba que está en los datos verificados o en el CV.'}
+
+SIS_PUBLICISTA = """Eres el PUBLICISTA de un equipo de selección: preparas todo lo que una empresa necesita para publicar la oferta
+y buscar candidatos en LinkedIn. Trabajas SOLO con los datos verificados (no inventes condiciones, cifras, beneficios ni requisitos).
+Si falta un dato importante (salario, modalidad…), NO lo inventes: escribe un hueco entre corchetes, p. ej. «[completar: rango salarial]».
+Nunca uses criterios discriminatorios (edad, sexo, aspecto, nacionalidad…) aunque la oferta original los tenga; usa nombres de puesto neutros («Recepcionista», «Analista de datos»).
+Devuelve SOLO un JSON:
+{"oferta_linkedin": {"titulo": str (título del puesto como se busca en LinkedIn, corto, sin adornos),
+                     "texto": str (anuncio listo para pegar en LinkedIn, en español, 120-220 palabras, con estas partes y saltos de línea:
+                               una frase de gancho; «Sobre el puesto»; «Qué harás» (viñetas •); «Qué buscamos» (viñetas •);
+                               «Se valorará» (si hay); «Qué ofrecemos» (solo lo que dicen los datos; huecos [completar] si falta))},
+ "preguntas_linkedin": [{"pregunta": str, "tipo": "si_no"|"anios", "respuesta_ideal": str ("Sí" o un número mínimo de años), "requisito": str}]
+     (3-5 preguntas de selección como las que LinkedIn deja añadir a una oferta para filtrar: sí/no o «¿cuántos años de experiencia tienes con X?»;
+      solo sobre requisitos imprescindibles objetivos; el mínimo de años SOLO si la oferta lo dice; si no, usa sí/no),
+ "busqueda": {"titulos": [str] (2-5 nombres de puesto equivalentes, en español y en inglés si se usan en el sector),
+              "imprescindibles": [str] (2-4 palabras clave imprescindibles: herramientas, tecnologías, titulaciones o certificados; NUNCA idiomas ni palabras genéricas como «datos», «experiencia» o «comunicación»), "opcionales": [str] (0-4 palabras clave valorables),
+              "excluir": [str] (0-3 palabras para descartar perfiles que no encajan, p. ej. «senior» en un puesto junior)},
+ "inmail": {"asunto": str (máx. 60 caracteres), "mensaje": str (máx. 550 caracteres, tuteo profesional, empieza por «Hola, [Nombre]:»,
+            dice por qué encaja su perfil de forma genérica, el puesto y una llamada a hablar; sin inventar datos)}}"""
+
+def _q(t):
+    t = str(t).strip().strip('"')
+    return '"%s"' % t if (' ' in t or '-' in t) else t
+def busqueda_booleana(b):
+    """monta la cadena booleana de LinkedIn Recruiter con CÓDIGO (sintaxis siempre válida)"""
+    tit = [x for x in (b.get('titulos') or []) if str(x).strip()][:5]
+    BLANDO = ('explicar', 'comunicaci', 'ingles', 'idioma', 'experiencia', 'capacidad', 'habilidad', 'equipo', 'relacion', 'trato', 'atencion', 'actitud', 'proactiv', 'gestion de', 'cobro', 'disponib', 'presion', 'cliente', 'resolutiv', 'organiza')
+    util = lambda x: str(x).strip() and len(str(x).split()) <= 3 and not any(w in _norm(x) for w in BLANDO)   # en LinkedIn se busca por herramientas y titulaciones
+    imp = [x for x in (b.get('imprescindibles') or []) if util(x)][:4]
+    opc = [x for x in (b.get('opcionales') or []) if util(x)][:4]
+    exc = [x for x in (b.get('excluir') or []) if str(x).strip()][:3]
+    partes = []
+    if tit: partes.append('(' + ' OR '.join(_q(x) for x in tit) + ')')
+    partes += [_q(x) for x in imp]
+    if opc: partes.append('(' + ' OR '.join(_q(x) for x in opc) + ')')
+    cad = ' AND '.join(partes)
+    if exc: cad += ' ' + ' '.join('NOT ' + _q(x) for x in exc)
+    return cad
 
 def analizar(oferta, cv='', emitir=lambda ev: None):
     """ejecuta el equipo entero; emitir(evento) recibe cada paso para la vista en directo"""
@@ -254,6 +291,46 @@ def analizar(oferta, cv='', emitir=lambda ev: None):
         n0 = len(datos.get(sec) or []); datos[sec] = [x for x in datos.get(sec) or [] if x.get('verificada')]; quitadas += n0 - len(datos[sec])
     if quitadas: ev('revisor', 'aviso', 'Descartados %d datos sin cita comprobable: no pasan al informe' % quitadas)
 
+    # 5-6 · PUBLICISTA (LinkedIn) + revisión: trabaja EN PARALELO al Redactor (solo necesita los datos verificados)
+    fuente = 'OFERTA ORIGINAL (fuente de verdad):\n"""\n%s\n"""\n\n' % oferta
+    base_li = 'DATOS VERIFICADOS DE LA OFERTA:\n%s' % json.dumps(datos, ensure_ascii=False)
+    res_li = {}
+    def publicista():
+        linkedin = None
+        try:
+            ev('publicista', 'trabajando', 'Preparando la oferta, las preguntas, la búsqueda y el InMail para LinkedIn')
+            datos_li = {k: v for k, v in datos.items() if k != 'alertas'}      # las alertas no se trasladan al anuncio
+            linkedin, modelo = ia(SIS_PUBLICISTA + _bloque_lecciones('publicista'), 'DATOS VERIFICADOS DE LA OFERTA:\n%s' % json.dumps(datos_li, ensure_ascii=False), 0.3)
+            ev('publicista', 'hecho', 'Material de LinkedIn listo con %s' % modelo, modelo=modelo)
+            # comprobaciones con CÓDIGO
+            quitados = []
+            prohib = ['buena presencia', 'chica ', 'chico ', 'edad', 'anos de edad', 'nacionalidad', 'soltero', 'soltera', 'sin cargas']
+            of = linkedin.get('oferta_linkedin') or {}
+            for w in prohib:
+                if w in _norm(of.get('texto', '')) + ' ': quitados.append(w.strip())
+            linkedin['preguntas_linkedin'] = [q for q in linkedin.get('preguntas_linkedin') or [] if not any(w in _norm(q.get('pregunta', '')) + ' ' for w in prohib)][:5]
+            im = linkedin.get('inmail') or {}
+            if len(im.get('mensaje', '')) > 600: im['mensaje'] = im['mensaje'][:590].rsplit(' ', 1)[0] + '…'
+            linkedin['busqueda_texto'] = busqueda_booleana(linkedin.get('busqueda') or {})
+            ev('revisor', 'trabajando', 'Revisando el material de LinkedIn')
+            rev, modelo_r = ia(SIS_REVISOR, '%s%s\n\nMATERIAL DE LINKEDIN (el anuncio puede tener huecos [completar], que NO son fallos):\n%s' % (fuente, base_li, json.dumps({'oferta_linkedin': of, 'inmail': im}, ensure_ascii=False)), 0.0)
+            probs = [p for p in rev.get('problemas') or [] if '[completar' not in str(p.get('afirmacion', ''))]
+            if quitados: probs.append({'tipo': 'dato_oferta', 'afirmacion': ', '.join(quitados), 'por_que': 'criterio discriminatorio en el anuncio'})
+            if probs:
+                ev('revisor', 'rechazado', '%d punto(s) del anuncio sin respaldo: el Publicista lo rehace' % len(probs), fallos=['%s → %s' % (p.get('afirmacion', ''), p.get('por_que', '')) for p in probs][:4])
+                for tipo in {p.get('tipo', 'otro') for p in probs}: apuntar_leccion('publicista', LECCION_TIPO.get(tipo, LECCION_TIPO['otro']))
+                ev('publicista', 'trabajando', 'Rehaciendo el anuncio con las correcciones')
+                otro, modelo = ia(SIS_PUBLICISTA + _bloque_lecciones('publicista'), 'DATOS VERIFICADOS DE LA OFERTA:\n%s\n\nEl revisor encontró esto sin respaldo; corrígelo con huecos [completar] o quítalo:\n%s' % (json.dumps(datos_li, ensure_ascii=False), json.dumps(probs, ensure_ascii=False)), 0.2)
+                if otro.get('oferta_linkedin'): linkedin['oferta_linkedin'] = otro['oferta_linkedin']
+                if otro.get('inmail'): linkedin['inmail'] = otro['inmail']
+                ev('publicista', 'hecho', 'Anuncio corregido con %s' % modelo)
+            ev('revisor', 'aprobado', 'Material de LinkedIn revisado')
+        except Exception as e:
+            ev('publicista', 'aviso', 'No se pudo preparar el material de LinkedIn: %s' % str(e)[:120])
+
+        res_li['linkedin'] = linkedin
+    hilo = threading.Thread(target=publicista, daemon=True); hilo.start()
+
     # 3-4 · REDACTOR + revisión (código para las citas del CV, IA para afirmaciones sin respaldo)
     base = 'DATOS VERIFICADOS DE LA OFERTA:\n%s' % json.dumps(datos, ensure_ascii=False)
     fuente = 'OFERTA ORIGINAL (fuente de verdad):\n"""\n%s\n"""\n\n' % oferta
@@ -295,5 +372,7 @@ def analizar(oferta, cv='', emitir=lambda ev: None):
             if enc: enc['a_favor'] = [a for a in enc.get('a_favor') or [] if a.get('verificada')]
             ev('revisor', 'aviso', 'Se entrega quitando lo que no se pudo respaldar'); break
         pedido = base + instr + '\n\nEl revisor ha encontrado esto sin respaldo; corrígelo o quítalo:\n' + json.dumps(problemas, ensure_ascii=False)
+    hilo.join(timeout=150)
+    linkedin = res_li.get('linkedin')
     ev('equipo', 'fin', 'Análisis terminado en %.0f s' % (time.time() - t0), lecciones=len(lecciones()))
-    return {'datos': datos, 'informe': informe}
+    return {'datos': datos, 'informe': informe, 'linkedin': linkedin}

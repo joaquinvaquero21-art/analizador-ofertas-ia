@@ -1,4 +1,4 @@
-# Analizador de ofertas · 3 agentes de IA que no se inventan nada
+# Analizador de ofertas para LinkedIn · 4 agentes de IA que no se inventan nada
 
 **▶ Pruébalo aquí: https://kim2929-analizador-ofertas.hf.space** (gratis, sin registro)
 
@@ -7,6 +7,13 @@ Pega una oferta de empleo (y, si quieres, un CV). Tres agentes de IA la analizan
 ![Los agentes trabajando en directo](docs/agentes-en-directo.png)
 
 ## Qué hace
+**Para empresas y seleccionadores que buscan personal en LinkedIn:**
+- **Anuncio optimizado para LinkedIn** (título, «Sobre el puesto», «Qué harás», «Qué buscamos»…). Lo que la oferta no dice va como **[completar]**, nunca inventado.
+- **Preguntas de selección** en el formato de LinkedIn (sí/no o años de experiencia) con la respuesta ideal.
+- **Búsqueda booleana** para el buscador de LinkedIn o LinkedIn Recruiter, montada con código (sintaxis siempre válida).
+- **InMail** corto para contactar con candidatos.
+
+**Y para el seleccionador:**
 - **Saca los datos de la oferta**: puesto, contrato, jornada, salario, modalidad, requisitos imprescindibles y valorables, funciones… Cada dato lleva su **cita literal** y se puede ver marcada en la oferta.
 - **Avisa de lo que no debería estar en un anuncio de empleo** (edad, sexo, «buena presencia»…), con un detector hecho con código además de la IA.
 - **Prepara la primera llamada**: preguntas eliminatorias y abiertas, cada una con *qué escuchar* en la respuesta.
@@ -20,6 +27,7 @@ Pega una oferta de empleo (y, si quieres, un CV). Tres agentes de IA la analizan
 1. **Lector (IA)** → extrae los datos en JSON; cada dato con una cita copiada de la oferta.
 2. **Revisor (código, no IA)** → comprueba que cada cita existe en la oferta (sin importar tildes ni mayúsculas). Si no, devuelve el trabajo; lo que no se puede comprobar se descarta.
 3. **Redactor (IA)** → escribe el informe usando solo los datos verificados.
+3b. **Publicista (IA, en paralelo)** → prepara el material de LinkedIn; el revisor también lo comprueba.
 4. **Revisor (IA + código)** → busca afirmaciones sin respaldo y comprueba las citas del CV; si falla algo, el Redactor lo rehace.
 
 ## Técnica

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Analizador de ofertas · 3 agentes de IA que no se inventan nada</title>
+<title>Analizador de ofertas para LinkedIn · 4 agentes de IA que no se inventan nada</title>
 <meta name="description" content="Pega una oferta de empleo: tres agentes de IA la analizan y un revisor comprueba con código que cada dato sale de verdad del texto.">
 <style>
 :root{--fondo:#0b1026;--fondo2:#141a3a;--tarjeta:rgba(255,255,255,.055);--borde:rgba(255,255,255,.11);--texto:#e9edff;--gris:#9aa5cc;--cian:#5adcff;--violeta:#aa78ff;--verde:#50dc8c;--rojo:#ff5f6e;--ambar:#ffc85a}
@@ -31,7 +31,8 @@ button.prin{background:linear-gradient(90deg,#2aa8d8,#7a5cff);border:none;color:
 button:disabled{opacity:.5;cursor:wait}
 .nota{font-size:12px;color:var(--gris);margin-top:10px;line-height:1.4}
 /* sala de agentes */
-.sala{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;position:relative}
+.sala{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:relative}
+@media (max-width:560px){.sala{grid-template-columns:repeat(2,1fr)}}
 .agente{border:1px solid var(--borde);border-radius:14px;padding:12px;background:#0e1430;text-align:center;transition:.3s}
 .agente .cara{width:54px;height:54px;border-radius:50%;margin:2px auto 8px;display:grid;place-items:center;font-size:24px;background:#1b2350;border:2px solid var(--borde);transition:.3s}
 .agente b{display:block;font-size:15px}
@@ -88,14 +89,23 @@ table.req td{border-top:1px solid var(--borde);padding:7px 6px;vertical-align:to
 .est.cumple{background:#50dc8c22;color:var(--verde)} .est.parcial{background:#ffc85a22;color:var(--ambar)} .est.sin_evidencia{background:#ffffff14;color:var(--gris)}
 .acciones{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}
 .acciones button{padding:8px 12px;font-size:13px}
+.li{border:1px solid #0a66c288;background:linear-gradient(180deg,#0a66c21c,transparent 60%);margin-top:18px}
+.li h2{color:#8ec5ff} .li .bloques{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media (max-width:900px){.li .bloques{grid-template-columns:1fr}}
+.bloque{background:#0a0e22;border:1px solid var(--borde);border-radius:14px;padding:14px;position:relative}
+.bloque h3{margin:0 0 8px;font-size:15px} .bloque p.ayuda{color:var(--gris);font-size:12.5px;margin:6px 0 0;line-height:1.4}
+.bloque .copiar{position:absolute;top:10px;right:10px;padding:6px 10px;font-size:12.5px}
+.anuncio{white-space:pre-wrap;font-size:14px;line-height:1.55;max-height:420px;overflow:auto}
+.hueco{background:#ffc85a26;color:var(--ambar);border-radius:4px;padding:0 3px}
+.bool{font-family:Consolas,monospace;font-size:13.5px;background:#05081a;border:1px dashed #0a66c2;border-radius:10px;padding:10px;word-break:break-word;color:#cfe6ff}
+.inmail-asunto{font-weight:600;margin-bottom:6px}
 </style>
 </head>
 <body>
 <div class="envoltura">
 <header>
   <div>
-    <h1>Analizador de ofertas <span>con agentes de IA</span></h1>
-    <p class="sub">Pega una oferta de empleo. Tres agentes de IA la leen, la resumen y preparan preguntas para la entrevista. Un revisor comprueba <b>con código</b> que cada dato sale de verdad del texto: si algo no está, no pasa.</p>
+    <h1>Analizador de ofertas <span>para LinkedIn</span></h1>
+    <p class="sub">Para empresas y seleccionadores que buscan personal en LinkedIn. Pega una oferta y, en menos de un minuto, tendrás <b>el anuncio optimizado, las preguntas de selección, la búsqueda booleana y el InMail</b>, listos para copiar. Un revisor comprueba <b>con código</b> que nada se inventa.</p>
   </div>
   <div class="firma">Demo de <b>Joaquín Vaquero</b> · hecha con Claude Code</div>
 </header>
@@ -119,6 +129,7 @@ table.req td{border-top:1px solid var(--borde);padding:7px 6px;vertical-align:to
     <div class="sala">
       <div class="agente" id="ag-lector"><div class="cara">📖</div><b>Lector</b><small>Saca los datos con su cita literal</small><span class="estado">esperando</span></div>
       <div class="agente" id="ag-redactor"><div class="cara">✍️</div><b>Redactor</b><small>Escribe el informe solo con lo verificado</small><span class="estado">esperando</span></div>
+      <div class="agente" id="ag-publicista"><div class="cara">💼</div><b>Publicista</b><small>Prepara todo para LinkedIn</small><span class="estado">esperando</span></div>
       <div class="agente" id="ag-revisor"><div class="cara">🔍</div><b>Revisor</b><small>Comprueba cada cita y rechaza lo inventado</small><span class="estado">esperando</span></div>
     </div>
     <div class="registro" id="registro"><div class="vacio">Cuando pulses «Analizar», aquí verás qué hace cada agente, paso a paso.</div></div>
@@ -126,9 +137,25 @@ table.req td{border-top:1px solid var(--borde);padding:7px 6px;vertical-align:to
 </div>
 
 <div id="resultados">
-  <div class="rejilla">
+  <section class="tarjeta li" id="bloque-li" style="display:none">
+    <h2>3 · Listo para LinkedIn</h2>
+    <div class="bloques">
+      <div class="bloque"><h3>📝 Anuncio optimizado</h3><button class="copiar" data-c="anuncio">Copiar</button>
+        <div id="li-titulo" style="font-weight:700;font-size:17px;margin:4px 0 8px"></div><div class="anuncio" id="li-anuncio"></div>
+        <p class="ayuda">Pégalo al publicar el empleo en LinkedIn. Lo marcado en amarillo <span class="hueco">[completar]</span> es información que la oferta no daba: rellénala tú (la IA no la inventa).</p></div>
+      <div>
+        <div class="bloque"><h3>✅ Preguntas de selección</h3><button class="copiar" data-c="preguntas">Copiar</button><ul id="li-preguntas" style="margin:4px 0;padding-left:18px"></ul>
+          <p class="ayuda">Añádelas en «Preguntas de selección» al publicar el empleo: LinkedIn filtra a quien no cumpla la respuesta ideal.</p></div>
+        <div class="bloque" style="margin-top:14px"><h3>🔎 Búsqueda booleana</h3><button class="copiar" data-c="bool">Copiar</button><div class="bool" id="li-bool"></div>
+          <p class="ayuda">Pégala en el buscador de personas de LinkedIn (o en LinkedIn Recruiter) para encontrar candidatos que encajan.</p></div>
+        <div class="bloque" style="margin-top:14px"><h3>✉️ InMail para contactar</h3><button class="copiar" data-c="inmail">Copiar</button><div class="inmail-asunto" id="li-asunto"></div><div class="anuncio" id="li-inmail" style="max-height:220px"></div>
+          <p class="ayuda">Cambia [Nombre] por el nombre del candidato antes de enviarlo.</p></div>
+      </div>
+    </div>
+  </section>
+  <div class="rejilla" style="margin-top:18px">
     <section class="tarjeta">
-      <h2>3 · El informe</h2>
+      <h2>4 · El informe para el seleccionador</h2>
       <div class="acciones"><button id="copiar">Copiar informe</button><button id="descargar">Descargar (.txt)</button></div>
       <div class="alertas" id="r-alertas" style="display:none"></div>
       <p class="frase" id="r-frase"></p>
@@ -162,6 +189,7 @@ table.req td{border-top:1px solid var(--borde);padding:7px 6px;vertical-align:to
       <div class="paso"><b>1 · Lector.</b> Una IA lee la oferta y saca puesto, requisitos y funciones. Cada dato tiene que llevar una <b>cita copiada literalmente</b> del texto.</div>
       <div class="paso"><b>2 · Revisor (código).</b> Un programa —no una IA— comprueba que cada cita existe en la oferta. Si no, devuelve el trabajo. Lo que no se puede comprobar, se descarta.</div>
       <div class="paso"><b>3 · Redactor.</b> Otra IA escribe el informe usando <b>solo</b> los datos verificados (y el CV si lo hay, también con citas).</div>
+      <div class="paso"><b>LinkedIn · Publicista.</b> A la vez, otra IA prepara el anuncio, las preguntas de selección y el InMail, y un programa monta la búsqueda booleana. El revisor también lo comprueba: lo que falta va como <b>[completar]</b>, nunca inventado.</div>
       <div class="paso"><b>4 · Revisor (IA).</b> Una tercera IA busca afirmaciones sin respaldo. Si encuentra alguna, el Redactor lo rehace. Cada fallo se guarda como lección para la próxima vez.</div>
     </div>
     <details class="memoria" style="margin-top:12px"><summary>Memoria del equipo: <span id="n-lecciones">…</span> lecciones aprendidas</summary><ul id="lecciones"></ul></details>
@@ -173,7 +201,7 @@ table.req td{border-top:1px solid var(--borde);padding:7px 6px;vertical-align:to
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const NOMBRES = {lector:'Lector', redactor:'Redactor', revisor:'Revisor', equipo:'Equipo'};
+const NOMBRES = {lector:'Lector', redactor:'Redactor', publicista:'Publicista', revisor:'Revisor', equipo:'Equipo'};
 const ESTADOS = {trabajando:'trabajando…', hecho:'hecho', aprobado:'aprobado ✓', rechazado:'rechazado ✕', aviso:'aviso'};
 
 async function cargaLecciones(){
@@ -204,7 +232,7 @@ $('#analizar').onclick = async () => {
   const oferta = $('#oferta').value.trim(), cv = $('#cv').value.trim();
   if(oferta.length < 80){ alert('Pega el texto completo de una oferta (o usa la de ejemplo).'); return; }
   $('#analizar').disabled = true; $('#analizar').textContent = 'Los agentes están trabajando…';
-  $('#registro').innerHTML = ''; ['lector','redactor','revisor'].forEach(a => ponEstado(a, 'esperando'));
+  $('#registro').innerHTML = ''; ['lector','redactor','publicista','revisor'].forEach(a => ponEstado(a, 'esperando'));
   $('#resultados').style.display = 'none';
   if(window.innerWidth < 900) $('#ag-lector').scrollIntoView({behavior:'smooth', block:'start'});   // en el móvil, que se vea a los agentes trabajar
   try{
@@ -236,9 +264,19 @@ function informeTexto(){
   if((inf.preguntas_cribado||[]).length){ L.push('', 'PREGUNTAS PARA UNA PRIMERA LLAMADA'); inf.preguntas_cribado.forEach(p => L.push(`- (${p.tipo || 'abierta'}) ${p.pregunta}${p.escuchar ? '\n  Qué escuchar: ' + p.escuchar : ''}`)); }
   if((inf.mejoras_oferta||[]).length){ L.push('', 'CÓMO MEJORAR LA OFERTA'); inf.mejoras_oferta.forEach(x => L.push('- ' + x)); }
   const e = inf.encaje; if(e){ L.push('', `ENCAJE CON EL CV: ${e.nota}/10`, e.consejo || ''); (e.requisitos||[]).forEach(r => L.push(`- ${r.requisito}: ${r.estado}${r.evidencia ? ' («' + r.evidencia + '»)' : ''}`)); }
+  if(res.linkedin){ L.push('', '=== PARA LINKEDIN ===', '', 'ANUNCIO', textoLi('anuncio'), '', 'PREGUNTAS DE SELECCIÓN', textoLi('preguntas'), '', 'BÚSQUEDA BOOLEANA', textoLi('bool'), '', 'INMAIL', textoLi('inmail')); }
   L.push('', 'Generado por el Analizador de ofertas de Joaquín Vaquero. Cada dato lleva su cita comprobada con código.');
   return L.join('\n');
 }
+function textoLi(c){
+  const li = (ULTIMO && ULTIMO.res.linkedin) || {}, of = li.oferta_linkedin || {}, im = li.inmail || {};
+  if(c === 'anuncio') return (of.titulo ? of.titulo + '\n\n' : '') + (of.texto || '');
+  if(c === 'preguntas') return (li.preguntas_linkedin || []).map(q => `${q.pregunta} (respuesta ideal: ${q.respuesta_ideal})`).join('\n');
+  if(c === 'bool') return li.busqueda_texto || '';
+  if(c === 'inmail') return (im.asunto ? 'Asunto: ' + im.asunto + '\n\n' : '') + (im.mensaje || '');
+  return '';
+}
+document.querySelectorAll('.copiar').forEach(b => b.onclick = async () => { await navigator.clipboard.writeText(textoLi(b.dataset.c)); const t = b.textContent; b.textContent = '¡Copiado!'; setTimeout(() => b.textContent = t, 1400); });
 $('#copiar').onclick = async () => { await navigator.clipboard.writeText(informeTexto()); $('#copiar').textContent = '¡Copiado!'; setTimeout(() => $('#copiar').textContent = 'Copiar informe', 1500); };
 $('#descargar').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([informeTexto()], {type:'text/plain;charset=utf-8'})); a.download = 'informe-oferta.txt'; a.click(); };
 
@@ -257,6 +295,16 @@ function pinta(res, oferta, cv){
   const d = res.datos || {}, inf = res.informe || {};
   if(res.no_es_oferta){ linea({t:ULT_T, agente:'revisor', estado:'rechazado', texto:'Ese texto no parece una oferta de empleo. Prueba con el texto de una oferta (o con la de ejemplo).'}); return; }
   ULTIMO = {res, oferta, cv};
+  const li = res.linkedin;
+  if(li){
+    const of = li.oferta_linkedin || {}, im = li.inmail || {};
+    const huecos = t => esc(t || '').replace(/\[completar[^\]]*\]/gi, m => `<span class="hueco">${m}</span>`);
+    $('#li-titulo').textContent = of.titulo || ''; $('#li-anuncio').innerHTML = huecos(of.texto);
+    $('#li-preguntas').innerHTML = (li.preguntas_linkedin || []).map(q => `<li style="margin:5px 0">${esc(q.pregunta)}<br><small style="color:var(--gris)">${q.tipo === 'anios' ? 'Años de experiencia' : 'Sí / No'} · respuesta ideal: <b style="color:var(--verde)">${esc(q.respuesta_ideal)}</b></small></li>`).join('');
+    $('#li-bool').textContent = li.busqueda_texto || '';
+    $('#li-asunto').textContent = im.asunto ? 'Asunto: ' + im.asunto : ''; $('#li-inmail').innerHTML = huecos(im.mensaje);
+    $('#bloque-li').style.display = 'block';
+  } else $('#bloque-li').style.display = 'none';
   $('#resultados').style.display = 'block';
   const al = d.alertas || [];
   const NOM = {discriminacion:'Posible discriminación', dato_prohibido:'Dato que no se debería pedir', vaga:'Oferta poco concreta', incoherente:'Incoherencia'};
