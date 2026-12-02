@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analizador de ofertas · 3 agentes de IA que no se inventan nada</title>
+<meta name="description" content="Pega una oferta de empleo: tres agentes de IA la analizan y un revisor comprueba con código que cada dato sale de verdad del texto.">
+<style>
+:root{--fondo:#0b1026;--fondo2:#141a3a;--tarjeta:rgba(255,255,255,.055);--borde:rgba(255,255,255,.11);--texto:#e9edff;--gris:#9aa5cc;--cian:#5adcff;--violeta:#aa78ff;--verde:#50dc8c;--rojo:#ff5f6e;--ambar:#ffc85a}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--texto);background:radial-gradient(1200px 600px at 85% -10%,#3a2a7a55,transparent),radial-gradient(900px 500px at -10% 110%,#14508055,transparent),var(--fondo);min-height:100vh}
+a{color:var(--cian)}
+.envoltura{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:22px}
+h1{margin:0;font-size:clamp(26px,4vw,40px);letter-spacing:-.5px}
+h1 span{background:linear-gradient(90deg,var(--cian),var(--violeta));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--gris);margin:6px 0 0;max-width:680px;line-height:1.45}
+.firma{font-size:13px;color:var(--gris);border:1px solid var(--borde);border-radius:99px;padding:6px 12px;background:var(--tarjeta)}
+.rejilla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
+@media (max-width:900px){.rejilla{grid-template-columns:1fr}}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:18px;padding:18px;backdrop-filter:blur(8px)}
+.tarjeta h2{font-size:15px;margin:0 0 12px;color:var(--gris);text-transform:uppercase;letter-spacing:1.2px;font-weight:600}
+textarea{width:100%;min-height:230px;resize:vertical;background:#0a0e22;color:var(--texto);border:1px solid var(--borde);border-radius:12px;padding:12px;font:14px/1.5 inherit;font-family:inherit}
+textarea:focus{outline:2px solid #5adcff55}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--gris);font-size:14px}
+details textarea{min-height:120px;margin-top:8px}
+.botones{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+button{font:600 15px inherit;font-family:inherit;border-radius:12px;padding:12px 18px;cursor:pointer;border:1px solid var(--borde);background:var(--tarjeta);color:var(--texto)}
+button.prin{background:linear-gradient(90deg,#2aa8d8,#7a5cff);border:none;color:#fff;flex:1;min-width:180px}
+button:disabled{opacity:.5;cursor:wait}
+.nota{font-size:12px;color:var(--gris);margin-top:10px;line-height:1.4}
+/* sala de agentes */
+.sala{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;position:relative}
+.agente{border:1px solid var(--borde);border-radius:14px;padding:12px;background:#0e1430;text-align:center;transition:.3s}
+.agente .cara{width:54px;height:54px;border-radius:50%;margin:2px auto 8px;display:grid;place-items:center;font-size:24px;background:#1b2350;border:2px solid var(--borde);transition:.3s}
+.agente b{display:block;font-size:15px}
+.agente small{color:var(--gris);font-size:12px;display:block;min-height:30px}
+.estado{display:inline-block;margin-top:6px;font-size:12px;padding:3px 9px;border-radius:99px;background:#ffffff12;color:var(--gris)}
+.agente.trabajando{border-color:var(--cian);box-shadow:0 0 22px #5adcff33}
+.agente.trabajando .cara{border-color:var(--cian);animation:latido 1s infinite}
+.agente.trabajando .estado{background:#5adcff22;color:var(--cian)}
+.agente.aprobado .cara{border-color:var(--verde)} .agente.aprobado .estado{background:#50dc8c22;color:var(--verde)}
+.agente.rechazado{border-color:var(--rojo);box-shadow:0 0 22px #ff5f6e33} .agente.rechazado .estado{background:#ff5f6e22;color:var(--rojo)}
+.agente.hecho .estado{background:#aa78ff22;color:var(--violeta)}
+@keyframes latido{50%{transform:scale(1.07)}}
+.registro{margin-top:14px;max-height:260px;overflow:auto;font-size:13px;border-top:1px solid var(--borde);padding-top:10px}
+.linea{display:flex;gap:10px;padding:5px 0;border-bottom:1px dashed #ffffff10;animation:entra .35s ease}
+.linea .t{color:var(--gris);font-variant-numeric:tabular-nums;min-width:42px}
+.linea .q{min-width:70px;font-weight:600}
+.linea.rechazado .x{color:var(--rojo)} .linea.aprobado .x{color:var(--verde)} .linea.aviso .x{color:var(--ambar)}
+.linea .fallos{display:block;color:#ffb3ba;font-size:12px;margin-top:3px}
+@keyframes entra{from{opacity:0;transform:translateY(4px)}}
+.vacio{color:var(--gris);font-size:14px;text-align:center;padding:18px}
+/* resultados */
+#resultados{display:none;margin-top:18px}
+.frase{font-size:clamp(18px,2.4vw,23px);line-height:1.4;margin:0 0 4px}
+ul{margin:8px 0;padding-left:20px;line-height:1.55}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--borde);background:#0e1430;border-radius:10px;padding:8px 10px;font-size:13.5px;cursor:pointer;max-width:100%;text-align:left}
+.chip:hover{border-color:var(--cian)}
+.chip i{font-style:normal;color:var(--verde);font-size:12px;display:block;margin-top:3px}
+.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.dato{background:#0e1430;border:1px solid var(--borde);border-radius:10px;padding:8px 10px;font-size:13px}
+.dato span{display:block;color:var(--gris);font-size:11px;text-transform:uppercase;letter-spacing:1px}
+.dato.nulo{color:var(--ambar)}
+.oferta-marcada{white-space:pre-wrap;font-size:13.5px;line-height:1.55;background:#0a0e22;border-radius:12px;padding:14px;max-height:380px;overflow:auto;border:1px solid var(--borde)}
+mark{background:#5adcff2e;color:var(--texto);border-bottom:2px solid var(--cian);border-radius:3px;padding:0 1px}
+mark.activa{background:#5adcff66}
+.encaje{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.anillo{--n:0;width:110px;height:110px;border-radius:50%;background:conic-gradient(var(--cian) calc(var(--n)*36deg),#ffffff14 0);display:grid;place-items:center;flex:none}
+.anillo div{width:84px;height:84px;border-radius:50%;background:var(--fondo2);display:grid;place-items:center;font-size:26px;font-weight:700}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media (max-width:700px){.dos{grid-template-columns:1fr}}
+.cita{display:block;color:var(--gris);font-size:12.5px;border-left:2px solid var(--verde);padding-left:8px;margin:3px 0 8px}
+footer{margin-top:28px;color:var(--gris);font-size:13px;line-height:1.6}
+.memoria li{font-size:13px}
+.como{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.paso{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:12px}
+.paso b{color:var(--texto)}
+.alertas{border:1px solid #ff5f6e88;background:#ff5f6e14;border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.alertas b{color:#ffb3ba} .alertas li{margin:4px 0} .alertas small{color:var(--gris);display:block;margin-top:6px;font-size:12px}
+.etq{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.etq.elim{background:#ffc85a22;color:var(--ambar)} .etq.abierta{background:#5adcff22;color:var(--cian)}
+.escuchar{display:block;color:var(--gris);font-size:12.5px;margin-top:2px}
+table.req{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+table.req td{border-top:1px solid var(--borde);padding:7px 6px;vertical-align:top}
+.est{font-size:12px;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.est.cumple{background:#50dc8c22;color:var(--verde)} .est.parcial{background:#ffc85a22;color:var(--ambar)} .est.sin_evidencia{background:#ffffff14;color:var(--gris)}
+.acciones{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}
+.acciones button{padding:8px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="envoltura">
+<header>
+  <div>
+    <h1>Analizador de ofertas <span>con agentes de IA</span></h1>
+    <p class="sub">Pega una oferta de empleo. Tres agentes de IA la leen, la resumen y preparan preguntas para la entrevista. Un revisor comprueba <b>con código</b> que cada dato sale de verdad del texto: si algo no está, no pasa.</p>
+  </div>
+  <div class="firma">Demo de <b>Joaquín Vaquero</b> · hecha con Claude Code</div>
+</header>
+
+<div class="rejilla">
+  <section class="tarjeta">
+    <h2>1 · La oferta</h2>
+    <textarea id="oferta" placeholder="Pega aquí el texto completo de una oferta de empleo…"></textarea>
+    <details id="det-cv"><summary>Comparar con un CV (opcional)</summary>
+      <textarea id="cv" placeholder="Pega aquí un CV o un resumen de perfil. Los agentes dirán qué encaja y qué falta, citando el propio CV."></textarea>
+    </details>
+    <div class="botones">
+      <button id="ejemplo">Usar una oferta de ejemplo</button>
+      <button id="analizar" class="prin">Analizar con los agentes</button>
+    </div>
+    <p class="nota">No se guarda ninguna oferta ni CV. Solo se guardan las «lecciones» del equipo (errores genéricos, sin datos tuyos) para no repetirlos.</p>
+  </section>
+
+  <section class="tarjeta">
+    <h2>2 · Los agentes, en directo</h2>
+    <div class="sala">
+      <div class="agente" id="ag-lector"><div class="cara">📖</div><b>Lector</b><small>Saca los datos con su cita literal</small><span class="estado">esperando</span></div>
+      <div class="agente" id="ag-redactor"><div class="cara">✍️</div><b>Redactor</b><small>Escribe el informe solo con lo verificado</small><span class="estado">esperando</span></div>
+      <div class="agente" id="ag-revisor"><div class="cara">🔍</div><b>Revisor</b><small>Comprueba cada cita y rechaza lo inventado</small><span class="estado">esperando</span></div>
+    </div>
+    <div class="registro" id="registro"><div class="vacio">Cuando pulses «Analizar», aquí verás qué hace cada agente, paso a paso.</div></div>
+  </section>
+</div>
+
+<div id="resultados">
+  <div class="rejilla">
+    <section class="tarjeta">
+      <h2>3 · El informe</h2>
+      <div class="acciones"><button id="copiar">Copiar informe</button><button id="descargar">Descargar (.txt)</button></div>
+      <div class="alertas" id="r-alertas" style="display:none"></div>
+      <p class="frase" id="r-frase"></p>
+      <div class="datos" id="r-datos"></div>
+      <ul id="r-resumen"></ul>
+      <h2 style="margin-top:16px">Requisitos (pulsa para ver la cita)</h2>
+      <div class="chips" id="r-req"></div>
+      <h2 style="margin-top:16px">Preguntas para una primera llamada</h2>
+      <ul id="r-preg"></ul>
+      <h2 style="margin-top:16px">Cómo mejorar la oferta</h2>
+      <ul id="r-mejoras"></ul>
+    </section>
+    <section class="tarjeta">
+      <div id="bloque-encaje" style="display:none;margin-bottom:18px">
+        <h2>Encaje con el CV</h2>
+        <div class="encaje"><div class="anillo" id="r-anillo"><div id="r-nota"></div></div><p id="r-consejo" style="flex:1;min-width:200px;margin:0;line-height:1.5"></p></div>
+        <table class="req" id="r-tabla"></table>
+        <details style="margin-top:10px"><summary>Ver las citas del CV que lo demuestran</summary>
+        <div class="dos" style="margin-top:12px"><div><b style="color:var(--verde)">A favor</b><div id="r-favor"></div></div><div><b style="color:var(--ambar)">Lo que el CV no demuestra</b><ul id="r-huecos"></ul></div></div></details>
+      </div>
+      <h2>La oferta con las citas comprobadas</h2>
+      <div class="oferta-marcada" id="r-oferta"></div>
+    </section>
+  </div>
+</div>
+
+<footer>
+  <div class="tarjeta">
+    <h2>Cómo funciona</h2>
+    <div class="como">
+      <div class="paso"><b>1 · Lector.</b> Una IA lee la oferta y saca puesto, requisitos y funciones. Cada dato tiene que llevar una <b>cita copiada literalmente</b> del texto.</div>
+      <div class="paso"><b>2 · Revisor (código).</b> Un programa —no una IA— comprueba que cada cita existe en la oferta. Si no, devuelve el trabajo. Lo que no se puede comprobar, se descarta.</div>
+      <div class="paso"><b>3 · Redactor.</b> Otra IA escribe el informe usando <b>solo</b> los datos verificados (y el CV si lo hay, también con citas).</div>
+      <div class="paso"><b>4 · Revisor (IA).</b> Una tercera IA busca afirmaciones sin respaldo. Si encuentra alguna, el Redactor lo rehace. Cada fallo se guarda como lección para la próxima vez.</div>
+    </div>
+    <details class="memoria" style="margin-top:12px"><summary>Memoria del equipo: <span id="n-lecciones">…</span> lecciones aprendidas</summary><ul id="lecciones"></ul></details>
+    <p style="margin:12px 0 0">Hecho por <b>Joaquín Vaquero</b> trabajando con Claude Code (Anthropic). IA gratuita: Groq (gpt-oss) y Google Gemini de respaldo. <a href="https://www.linkedin.com/in/joaquin-vaquero-quintana" target="_blank" rel="noopener">Mi LinkedIn</a></p>
+  </div>
+</footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NOMBRES = {lector:'Lector', redactor:'Redactor', revisor:'Revisor', equipo:'Equipo'};
+const ESTADOS = {trabajando:'trabajando…', hecho:'hecho', aprobado:'aprobado ✓', rechazado:'rechazado ✕', aviso:'aviso'};
+
+async function cargaLecciones(){
+  try{ const L = await (await fetch('/api/lecciones')).json();
+    $('#n-lecciones').textContent = L.length;
+    $('#lecciones').innerHTML = L.length ? L.slice().reverse().map(l => `<li><b>${esc(NOMBRES[l.agente]||l.agente)}:</b> ${esc(l.texto)} <span style="color:var(--gris)">(×${l.veces})</span></li>`).join('') : '<li>Todavía ninguna.</li>';
+  }catch(e){}
+}
+cargaLecciones();
+
+$('#ejemplo').onclick = async () => { $('#oferta').value = await (await fetch('/api/ejemplo')).text(); };
+
+function ponEstado(ag, est){
+  const el = $('#ag-' + ag); if(!el) return;
+  el.className = 'agente ' + est; el.querySelector('.estado').textContent = ESTADOS[est] || est;
+}
+let ULT_T = 0;
+function linea(p){
+  ULT_T = p.t || ULT_T;
+  const r = $('#registro'); if(r.querySelector('.vacio')) r.innerHTML = '';
+  const marca = {rechazado:'✕', aprobado:'✓', aviso:'!', hecho:'•', trabajando:'…', inicio:'▶', fin:'■'}[p.estado] || '•';
+  const fallos = p.fallos && p.fallos.length ? `<span class="fallos">${p.fallos.map(f => '“' + esc(f) + '”').join('<br>')}</span>` : '';
+  r.insertAdjacentHTML('beforeend', `<div class="linea ${p.estado}"><span class="t">${p.t.toFixed(1)} s</span><span class="q">${NOMBRES[p.agente]||p.agente}</span><span><span class="x">${marca}</span> ${esc(p.texto)}${fallos}</span></div>`);
+  r.scrollTop = r.scrollHeight;
+}
+
+$('#analizar').onclick = async () => {
+  const oferta = $('#oferta').value.trim(), cv = $('#cv').value.trim();
+  if(oferta.length < 80){ alert('Pega el texto completo de una oferta (o usa la de ejemplo).'); return; }
+  $('#analizar').disabled = true; $('#analizar').textContent = 'Los agentes están trabajando…';
+  $('#registro').innerHTML = ''; ['lector','redactor','revisor'].forEach(a => ponEstado(a, 'esperando'));
+  $('#resultados').style.display = 'none';
+  if(window.innerWidth < 900) $('#ag-lector').scrollIntoView({behavior:'smooth', block:'start'});   // en el móvil, que se vea a los agentes trabajar
+  try{
+    const resp = await fetch('/api/analizar', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({oferta, cv})});
+    const lector = resp.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    while(true){
+      const {value, done} = await lector.read(); if(done) break;
+      buf += dec.decode(value, {stream:true});
+      let i; while((i = buf.indexOf('\n\n')) >= 0){
+        const bloque = buf.slice(0, i); buf = buf.slice(i + 2);
+        const tipo = (bloque.match(/^event: (.*)$/m)||[])[1], datos = JSON.parse((bloque.match(/^data: (.*)$/m)||[])[1] || '{}');
+        if(tipo === 'paso'){ linea(datos); if(datos.agente !== 'equipo') ponEstado(datos.agente, datos.estado); }
+        if(tipo === 'error'){ linea({t:0, agente:'equipo', estado:'rechazado', texto: datos.texto}); }
+        if(tipo === 'fin'){ pinta(datos, oferta, cv); cargaLecciones(); }
+      }
+    }
+  }catch(e){ linea({t:0, agente:'equipo', estado:'rechazado', texto:'No se pudo conectar: ' + e.message}); }
+  $('#analizar').disabled = false; $('#analizar').textContent = 'Analizar con los agentes';
+};
+
+function informeTexto(){
+  if(!ULTIMO) return '';
+  const {res} = ULTIMO, d = res.datos || {}, inf = res.informe || {}, L = [];
+  L.push('INFORME DE LA OFERTA · Analizador de ofertas con agentes de IA', '');
+  if(inf.en_una_frase) L.push(inf.en_una_frase, '');
+  [['Puesto',d.puesto],['Empresa',d.empresa],['Ubicación',d.ubicacion],['Modalidad',d.modalidad],['Contrato',d.contrato],['Jornada',d.jornada],['Salario',d.salario],['Experiencia',d.experiencia],['Incorporación',d.incorporacion]].forEach(([k,v]) => L.push(`${k}: ${v || 'no lo dice'}`));
+  if((d.alertas||[]).length){ L.push('', 'ALERTAS'); d.alertas.forEach(a => L.push(`- ${a.tipo}: «${a.cita}»`)); }
+  [['IMPRESCINDIBLES','imprescindibles'],['SE VALORA','deseables'],['FUNCIONES','funciones']].forEach(([t,k]) => { if((d[k]||[]).length){ L.push('', t); d[k].forEach(x => L.push(`- ${x.texto}  [cita: «${x.cita}»]`)); } });
+  if((inf.preguntas_cribado||[]).length){ L.push('', 'PREGUNTAS PARA UNA PRIMERA LLAMADA'); inf.preguntas_cribado.forEach(p => L.push(`- (${p.tipo || 'abierta'}) ${p.pregunta}${p.escuchar ? '\n  Qué escuchar: ' + p.escuchar : ''}`)); }
+  if((inf.mejoras_oferta||[]).length){ L.push('', 'CÓMO MEJORAR LA OFERTA'); inf.mejoras_oferta.forEach(x => L.push('- ' + x)); }
+  const e = inf.encaje; if(e){ L.push('', `ENCAJE CON EL CV: ${e.nota}/10`, e.consejo || ''); (e.requisitos||[]).forEach(r => L.push(`- ${r.requisito}: ${r.estado}${r.evidencia ? ' («' + r.evidencia + '»)' : ''}`)); }
+  L.push('', 'Generado por el Analizador de ofertas de Joaquín Vaquero. Cada dato lleva su cita comprobada con código.');
+  return L.join('\n');
+}
+$('#copiar').onclick = async () => { await navigator.clipboard.writeText(informeTexto()); $('#copiar').textContent = '¡Copiado!'; setTimeout(() => $('#copiar').textContent = 'Copiar informe', 1500); };
+$('#descargar').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([informeTexto()], {type:'text/plain;charset=utf-8'})); a.download = 'informe-oferta.txt'; a.click(); };
+
+function marcaOferta(oferta, citas){
+  // marca en la oferta los trozos citados (búsqueda sin tildes ni mayúsculas)
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  const n = norm(oferta); const tramos = [];
+  citas.forEach((c, k) => { const p = n.indexOf(norm(c).trim()); if(p >= 0) tramos.push([p, p + c.trim().length, k]); });
+  tramos.sort((a,b) => a[0]-b[0]); let html = '', pos = 0;
+  for(const [a,b,k] of tramos){ if(a < pos) continue; html += esc(oferta.slice(pos, a)) + `<mark id="m${k}">${esc(oferta.slice(a,b))}</mark>`; pos = b; }
+  return html + esc(oferta.slice(pos));
+}
+
+let ULTIMO = null;
+function pinta(res, oferta, cv){
+  const d = res.datos || {}, inf = res.informe || {};
+  if(res.no_es_oferta){ linea({t:ULT_T, agente:'revisor', estado:'rechazado', texto:'Ese texto no parece una oferta de empleo. Prueba con el texto de una oferta (o con la de ejemplo).'}); return; }
+  ULTIMO = {res, oferta, cv};
+  $('#resultados').style.display = 'block';
+  const al = d.alertas || [];
+  const NOM = {discriminacion:'Posible discriminación', dato_prohibido:'Dato que no se debería pedir', vaga:'Oferta poco concreta', incoherente:'Incoherencia'};
+  if(al.length){
+    const legal = al.some(a => a.tipo === 'discriminacion' || a.tipo === 'dato_prohibido');
+    $('#r-alertas').innerHTML = `<b>⚠ Alertas para el seleccionador</b><ul>${al.map(a => `<li><b>${esc(NOM[a.tipo] || a.tipo)}:</b> «${esc(a.cita)}»${a.por_codigo ? ' <span style="color:var(--gris)">(detector de código)</span>' : ''}</li>`).join('')}</ul>` +
+      (legal ? '<small>En España, fijar en un anuncio condiciones discriminatorias para el acceso al empleo es infracción muy grave (LISOS, RDL 5/2000, art. 16.1.c; principio de no discriminación por edad, sexo… de la Ley 3/2023 de Empleo, art. 5.a). Aviso orientativo, no es asesoramiento legal.</small>' : '');
+    $('#r-alertas').style.display = 'block';
+  } else $('#r-alertas').style.display = 'none';
+  $('#r-frase').textContent = inf.en_una_frase || '';
+  const campos = [['Puesto', d.puesto], ['Empresa', d.empresa], ['Ubicación', d.ubicacion], ['Modalidad', d.modalidad], ['Contrato', d.contrato], ['Jornada', d.jornada], ['Salario', d.salario], ['Experiencia', d.experiencia], ['Incorporación', d.incorporacion]];
+  $('#r-datos').innerHTML = campos.map(([k,v]) => `<div class="dato ${v ? '' : 'nulo'}"><span>${k}</span>${v ? esc(v) : 'No lo dice'}</div>`).join('');
+  $('#r-resumen').innerHTML = (inf.resumen || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const reqs = []; [['imprescindibles','Imprescindible'],['deseables','Se valora'],['funciones','Función']].forEach(([s,et]) => (d[s]||[]).forEach(x => reqs.push({...x, et})));
+  $('#r-oferta').innerHTML = marcaOferta(oferta, reqs.map(r => r.cita || '').concat((d.alertas||[]).map(a => a.cita || '')));
+  $('#r-req').innerHTML = reqs.map((r,k) => `<button class="chip" data-k="${k}"><b style="color:var(--gris);font-size:11px">${r.et.toUpperCase()}</b><br>${esc(r.texto)}<i>✓ cita comprobada en la oferta</i></button>`).join('');
+  document.querySelectorAll('.chip').forEach(b => b.onclick = () => { document.querySelectorAll('mark').forEach(m => m.classList.remove('activa')); const m = $('#m' + b.dataset.k); if(m){ m.classList.add('activa'); m.scrollIntoView({behavior:'smooth', block:'center'}); } });
+  $('#r-preg').innerHTML = (inf.preguntas_cribado || []).map(p => `<li><span class="etq ${p.tipo === 'eliminatoria' ? 'elim' : 'abierta'}">${p.tipo === 'eliminatoria' ? 'eliminatoria' : 'abierta'}</span>${esc(p.pregunta)}${p.escuchar ? `<span class="escuchar">👂 Qué escuchar: ${esc(p.escuchar)}</span>` : ''}<span class="escuchar">Para comprobar: ${esc(p.requisito)}</span></li>`).join('');
+  $('#r-mejoras').innerHTML = (inf.mejoras_oferta || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const e = inf.encaje;
+  if(e && cv){
+    $('#bloque-encaje').style.display = 'block';
+    $('#r-anillo').style.setProperty('--n', Number(e.nota) || 0); $('#r-nota').textContent = (e.nota ?? '–') + '/10';
+    $('#r-consejo').textContent = e.consejo || '';
+    const EST = {cumple:'cumple', parcial:'en parte', sin_evidencia:'sin evidencia'};
+    $('#r-tabla').innerHTML = (e.requisitos || []).map(r => `<tr><td>${esc(r.requisito)}${r.evidencia ? `<span class="cita">“${esc(r.evidencia)}”</span>` : ''}</td><td style="text-align:right"><span class="est ${r.estado}">${EST[r.estado] || esc(r.estado)}</span></td></tr>`).join('');
+    $('#r-favor').innerHTML = (e.a_favor || []).map(a => `<div style="margin-top:6px">${esc(a.requisito)}<span class="cita">“${esc(a.evidencia)}” ${a.verificada ? '<b style="color:var(--verde)">✓ está en el CV</b>' : ''}</span></div>`).join('') || '<p class="nota">Nada demostrado en el CV.</p>';
+    $('#r-huecos').innerHTML = (e.huecos || []).map(x => `<li>${esc(x)}</li>`).join('');
+  } else $('#bloque-encaje').style.display = 'none';
+  $('#resultados').scrollIntoView({behavior:'smooth'});
+}
+</script>
+</body>
+</html>

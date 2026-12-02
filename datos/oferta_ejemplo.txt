@@ -1,0 +1,24 @@
+Técnico/a junior de automatización con IA (oferta de ejemplo, ficticia)
+
+Empresa: Lumen Logística, empresa de transporte con sede en Madrid y 120 empleados.
+
+Buscamos una persona que nos ayude a automatizar tareas repetitivas de la oficina con herramientas de inteligencia artificial.
+
+Funciones:
+- Detectar procesos manuales que se puedan automatizar (facturas, correos, informes semanales).
+- Montar flujos con herramientas como n8n o Make y conectarlos con modelos de IA.
+- Documentar cada automatización para que el resto del equipo pueda usarla.
+- Revisar los resultados y corregir los fallos que aparezcan.
+
+Requisitos imprescindibles:
+- Experiencia práctica con modelos de IA generativa (ChatGPT, Claude o similares).
+- Capacidad para explicar cosas técnicas a personas no técnicas.
+- Nivel de inglés suficiente para leer documentación técnica.
+
+Se valorará:
+- Conocimientos básicos de Python.
+- Haber creado proyectos propios con agentes de IA.
+- Experiencia en atención al cliente o en entornos de mucha presión.
+
+Ofrecemos contrato indefinido, horario de 9:00 a 17:00 y formación a cargo de la empresa.
+Modalidad híbrida: 3 días en la oficina de Coslada y 2 en remoto.

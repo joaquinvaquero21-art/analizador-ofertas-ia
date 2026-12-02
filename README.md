@@ -1,0 +1,37 @@
+# Analizador de ofertas · 3 agentes de IA que no se inventan nada
+
+Pega una oferta de empleo (y, si quieres, un CV). Tres agentes de IA la analizan y **un revisor comprueba con código que cada dato sale de verdad del texto**: si algo no está en la oferta, no pasa al informe.
+
+![Los agentes trabajando en directo](docs/agentes-en-directo.png)
+
+## Qué hace
+- **Saca los datos de la oferta**: puesto, contrato, jornada, salario, modalidad, requisitos imprescindibles y valorables, funciones… Cada dato lleva su **cita literal** y se puede ver marcada en la oferta.
+- **Avisa de lo que no debería estar en un anuncio de empleo** (edad, sexo, «buena presencia»…), con un detector hecho con código además de la IA.
+- **Prepara la primera llamada**: preguntas eliminatorias y abiertas, cada una con *qué escuchar* en la respuesta.
+- **Propone cómo mejorar la oferta** (lo que falta, lo que confunde).
+- **Compara con un CV** requisito a requisito (cumple / en parte / sin evidencia), citando el propio CV.
+- **Aprende de sus errores**: cada tipo de fallo se guarda como lección genérica (sin datos de nadie) y los agentes la leen la próxima vez.
+
+![Informe con alertas](docs/informe-alertas.png)
+
+## Cómo funciona
+1. **Lector (IA)** → extrae los datos en JSON; cada dato con una cita copiada de la oferta.
+2. **Revisor (código, no IA)** → comprueba que cada cita existe en la oferta (sin importar tildes ni mayúsculas). Si no, devuelve el trabajo; lo que no se puede comprobar se descarta.
+3. **Redactor (IA)** → escribe el informe usando solo los datos verificados.
+4. **Revisor (IA + código)** → busca afirmaciones sin respaldo y comprueba las citas del CV; si falla algo, el Redactor lo rehace.
+
+## Técnica
+- Python **sin dependencias** (solo biblioteca estándar): `server.py` (web + eventos en directo con Server-Sent Events) y `agentes.py` (los agentes, la comprobación de citas y la memoria).
+- IA gratuita: **Groq** (`gpt-oss-120b` / `gpt-oss-20b`) y **Google Gemini** (`gemini-3.5-flash-lite`) de respaldo.
+- Claves por variables de entorno: `GROQ_API_KEY`, `GEMINI_API_KEY`. Nunca van en el código.
+- No guarda ninguna oferta ni CV. Límite de 8 análisis por IP y hora.
+- Registro de las 10 vueltas de mejora: [docs/VUELTAS.md](docs/VUELTAS.md).
+
+## Ejecutar en tu ordenador
+```bash
+export GROQ_API_KEY=...   # y/o GEMINI_API_KEY
+python server.py          # http://127.0.0.1:7860
+```
+
+---
+Hecho por **Joaquín Vaquero** trabajando con [Claude Code](https://claude.com/claude-code) (Anthropic): yo puse la idea, el criterio y las pruebas; la IA escribió el código. · [LinkedIn](https://www.linkedin.com/in/joaquin-vaquero-quintana)
